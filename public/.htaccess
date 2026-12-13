@@ -23,3 +23,11 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Security headers for static files (VAPT 13 Dec 2026); pages already send them from Laravel.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot|otf|txt|xml|json|pdf)$">
+        Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>
