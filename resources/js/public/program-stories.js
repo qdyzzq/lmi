@@ -1,13 +1,23 @@
+import Alpine, { startAlpine } from './lib/alpine';
+
 // ─── Program Stories — Public JS ────────────────────────────────────────────
-// No Blade data bridge needed — both functions receive data via HTML x-data attributes.
+// Components are registered with Alpine.data(); the Blade passes their data
+// through data-* attributes (read in init()), since the CSP build of Alpine
+// cannot call x-data="fn(args)" with inline JSON.
 
 // ─── Hero Carousel ───────────────────────────────────────────────────────────
+// <div x-data="publicCarousel" data-slides="[…json…]">
 
 function publicCarousel(slides) {
     return {
         currentSlide: 0,
-        slides: slides,
+        slides: slides || [],
         autoplayInterval: null,
+        init() {
+            if (this.$el.dataset.slides) {
+                this.slides = JSON.parse(this.$el.dataset.slides);
+            }
+        },
         nextSlide() {
             this.currentSlide = (this.currentSlide + 1) % this.slides.length;
         },
@@ -27,10 +37,15 @@ function publicCarousel(slides) {
                 clearInterval(this.autoplayInterval);
             }
         },
+        // "Scroll to explore" arrow
+        scrollToPrograms() {
+            document.getElementById('programs-section').scrollIntoView({ behavior: 'smooth' });
+        },
     };
 }
 
 // ─── Stories Carousel ───────────────────────────────────────────────────────
+// <div x-data="storiesCarousel" data-carousel-id="stories-carousel-1" data-accent="#2563eb">
 
 function storiesCarousel(wrapperId, accentColor) {
     return {
@@ -43,6 +58,12 @@ function storiesCarousel(wrapperId, accentColor) {
         _resizeHandler: null,
 
         init() {
+            if (this.$el.dataset.carouselId) {
+                this.wrapperId = this.$el.dataset.carouselId;
+                this.accentColor = this.$el.dataset.accent;
+                this.trackId = this.wrapperId + '-track';
+            }
+
             this.$nextTick(() => {
                 this.recalc();
                 this._resizeHandler = () => this.recalc();
@@ -116,6 +137,11 @@ function storiesCarousel(wrapperId, accentColor) {
             track.style.transform = `translateX(-${this.currentPage * pageWidth}px)`;
         },
 
+        // One entry per page, for the dot indicators (x-for="(_, i) in dots()")
+        dots() {
+            return Array.from({ length: this.totalPages });
+        },
+
         prev() {
             if (this.currentPage > 0) {
                 this.currentPage--;
@@ -135,7 +161,30 @@ function storiesCarousel(wrapperId, accentColor) {
     };
 }
 
-// ─── Global Exports ─────────────────────────────────────────────────────────
-// Both are called from x-data in the blade HTML — must be on window.
-window.publicCarousel  = publicCarousel;
-window.storiesCarousel = storiesCarousel;
+// ─── Testimonials (right column of each program) ────────────────────────────
+// <div x-data="programTestimonials" data-testimonials="[…json…]">
+
+function programTestimonials() {
+    return {
+        page: 1,
+        perPage: 10,
+        all: [],
+        init() {
+            this.all = JSON.parse(this.$el.dataset.testimonials || '[]');
+        },
+        get totalPages() { return Math.max(1, Math.ceil(this.all.length / this.perPage)); },
+        get start() { return (this.page - 1) * this.perPage; },
+        get end() { return this.page * this.perPage; },
+        isVisible(i) { return i >= this.start && i < this.end; },
+        prev() { if (this.page > 1) this.page--; },
+        next() { if (this.page < this.totalPages) this.page++; },
+    };
+}
+
+// ─── Register & start ───────────────────────────────────────────────────────
+
+Alpine.data('publicCarousel', publicCarousel);
+Alpine.data('storiesCarousel', storiesCarousel);
+Alpine.data('programTestimonials', programTestimonials);
+
+startAlpine();

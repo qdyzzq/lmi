@@ -6,17 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
     @vite('resources/css/app.css')
+    {{-- Chart.js, SheetJS and Alpine (CSP build + collapse) are bundled into home.js --}}
     @vite('resources/js/public/home.js')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <!-- Collapse plugin must be loaded (no defer) before Alpine core initializes -->
-    <script src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.15.8/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.15.8/dist/cdn.min.js"></script>
 
     <title>Regional Statistics</title>
 
-    <style>
+    <style nonce="{{ \App\Support\Csp::nonce() }}">
         html {
             scroll-behavior: smooth;
         }
@@ -211,12 +206,86 @@
             from { opacity: 1; transform: translateX(0); }
             to   { opacity: 0; transform: translateX(110%); }
         }
+
+        /* ── Former inline style attributes (blocked by the CSP) ── */
+        .lmi-home-hero-title {
+            font-size: clamp(1.25rem, 4vw, 3.5rem) !important;
+            text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);
+        }
+        .lmi-home-hero-sub {
+            font-size: clamp(0.75rem, 1.5vw, 1.125rem) !important;
+            text-shadow: 0 1px 8px rgba(0,0,0,1);
+        }
+        /* Hidden until the chart scripts show it (they set element.style.display) — no !important */
+        .lmi-home-hidden { display: none; }
+        .lmi-home-chart-scroll {
+            position: absolute;
+            inset: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+        .lmi-home-chart-inner {
+            position: relative;
+            height: 100%;
+            width: 100%;
+        }
+        /* Pinned axis strips (swipe mode); display/size/top are set by home.js */
+        .lmi-home-axis {
+            position: absolute;
+            display: none;
+            pointer-events: none;
+        }
+        .lmi-home-axis-left  { left: 0; }
+        .lmi-home-axis-right { right: 0; }
+        .lmi-home-expanded-box { min-height: 280px !important; }
+        .lmi-home-cards-scroll {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .lmi-home-text-right { text-align: right; }
+        .lmi-home-card-lf-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1e40af;
+            margin: 0;
+        }
+        .lmi-home-expand-icon {
+            width: 12px;
+            height: 12px;
+            transition: transform 0.2s;
+        }
+        /* Pieces of the HTML that home.js builds (legend dots, floating tooltip); colours are set via element.style */
+        .lmi-home-legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .lmi-home-legend-dot-sm {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .lmi-home-tip-swatch {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            margin-right: 5px;
+            vertical-align: -1px;
+        }
+        .lmi-home-tip-title {
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
     </style>
 </head>
 
 <body class="bg-slate-100 min-h-screen">
 
-    <!-- Toast Notification Container -->
+    {{-- Toast Notification Container --}}
     <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     
@@ -238,34 +307,24 @@
 
             <div class="relative z-10 h-full flex items-center justify-center px-4">
             <div class="text-center text-white pointer-events-none">
-                <h1 class="text-white font-black leading-tight tracking-tight"
-                    style="font-size: clamp(1.25rem, 4vw, 3.5rem); text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);"
+                <h1 class="text-white font-black leading-tight tracking-tight lmi-home-hero-title"
                     x-data="{ area: 'Regional' }" @province-changed.window="area = $event.detail"
                     x-text="area === 'Regional' ? 'Davao Regional Labor Market Situation' : area + ' Labor Market Situation'">
                     Davao Regional Labor Market Situation
                 </h1>
-                <p class="text-slate-200 font-medium mt-2"
-                    style="font-size: clamp(0.75rem, 1.5vw, 1.125rem); text-shadow: 0 1px 8px rgba(0,0,0,1);">
+                <p class="text-slate-200 font-medium mt-2 lmi-home-hero-sub">
                     Regional Labor Market Information & Trends
                 </p>
             </div>
         </div>
-            <!-- Scroll Indicator -->
+            {{-- Scroll Indicator --}}
             <div class="absolute bottom-6 sm:bottom-16 md:bottom-24 lg:bottom-32 left-1/2 transform -translate-x-1/2 z-20 animate-bounce"
-                 x-data="{ menuOpen: false }"
+                 x-data="homeScrollHint"
                  @menu-toggled.window="menuOpen = $event.detail.open"
                  :class="{ 'opacity-0 pointer-events-none': menuOpen }">
                 <a href="#kpi-section"
                    class="flex flex-col items-center cursor-pointer group"
-                   @click.prevent="() => {
-                       const element = document.getElementById('kpi-section');
-                       if (element) {
-                           element.scrollIntoView({ 
-                               behavior: 'smooth', 
-                               block: 'start' 
-                           });
-                       }
-                   }">
+                   @click.prevent="scrollToKpi()">
                     <svg class="w-6 h-6 sm:w-8 sm:h-8 text-white group-hover:text-blue-300 transition-colors" 
                          fill="none" 
                          stroke="currentColor" 
@@ -285,10 +344,10 @@
         <div class="flex-1 flex flex-col overflow-y-auto mt-10 relative z-30">
             <div x-show="activeView === 'overview'" x-transition>
                 <div class="space-y-6 mx-2 my-3 sm:m-5">
-                    <div x-data="kpiPeriodFilter()" @province-changed.window="onProvinceChanged($event.detail)" class="pt-10 relative z-20" id="kpi-section">
+                    <div x-data="kpiPeriodFilter" @province-changed.window="onProvinceChanged($event.detail)" class="pt-10 relative z-20" id="kpi-section">
                         <div class="max-w-7xl mx-auto px-2 sm:px-6 space-y-6">
-                            <!-- Area selector: Regional / Provinces -->
-                            <div x-data="areaSelector()" class="flex flex-wrap items-center gap-3">
+                            {{-- Area selector: Regional / Provinces --}}
+                            <div x-data="areaSelector" class="flex flex-wrap items-center gap-3">
                                 <div class="inline-flex bg-white rounded-lg shadow-sm border border-slate-200 p-1" role="radiogroup" aria-label="Data coverage">
                                     <label class="cursor-pointer">
                                         <input type="radio" name="areaMode" value="regional" x-model="mode" @change="apply()" class="sr-only peer">
@@ -301,7 +360,7 @@
                                             :class="mode === 'provinces' ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:bg-slate-100'">Provincial</span>
                                     </label>
                                 </div>
-                                <select x-show="mode === 'provinces'" style="display: none;" x-model="province" @change="apply()" aria-label="Province"
+                                <select x-show="mode === 'provinces'" x-cloak x-model="province" @change="apply()" aria-label="Province"
                                     class="bg-white border border-slate-200 rounded-lg shadow-sm px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400">
                                     <option value="Davao City">Davao City</option>
                                     <option value="Davao de Oro">Davao de Oro</option>
@@ -312,7 +371,7 @@
                                 </select>
                             </div>
 
-                            <!-- Period Header KPI Cards -->
+                            {{-- Period Header KPI Cards --}}
                             <div
                                 class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-xl px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
                                 <div class="flex items-center gap-3">
@@ -327,12 +386,12 @@
                                     <div>
                                         <h3 class="text-white font-bold text-lg"
                                             x-text="province === 'Regional' ? 'Labor Force Survey' : 'Provincial Labor Market Statistics'">Labor Force Survey</h3>
-                                        <p class="text-slate-300 text-sm" x-text="selectedPeriodLabel === 'Loading...' ? selectedPeriodLabel : `${province} ${selectedPeriodLabel}`">Loading...</p>
+                                        <p class="text-slate-300 text-sm" x-text="selectedPeriodLabel === 'Loading...' ? selectedPeriodLabel : province + ' ' + selectedPeriodLabel">Loading...</p>
                                     </div>
                                 </div>
 
-                                <div class="relative" x-data="{ open: false }" @click.stop>
-                                    <button @click="open = !open; if(open) positionDropdown($el, 'kpi-period-dropdown')"
+                                <div class="relative" x-data="homeDropdown" @click.stop>
+                                    <button @click="toggleDropdown($el, 'kpi-period-dropdown')"
                                         id="kpi-period-btn"
                                         class="px-4 py-2 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white text-sm font-medium rounded-lg flex items-center gap-2 transition">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor"
@@ -357,7 +416,7 @@
                                                 <select x-model="pendingMonth"
                                                     class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer">
                                                     <template x-for="month in availableMonths" :key="month">
-                                                        <option :value="month.toString()" x-text="{0:'Annual',1:'Jan',4:'Apr',7:'Jul',10:'Oct'}[month] ?? month"></option>
+                                                        <option :value="month.toString()" x-text="quarterLabel(month)"></option>
                                                     </template>
                                                 </select>
                                             </div>
@@ -376,7 +435,7 @@
                                             </div>
                                         </div>
 
-                                        <button @click="applyPeriodFilter(); open = false;"
+                                        <button @click="closeAfter(applyPeriodFilter())"
                                             class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:via-slate-700 hover:to-slate-800 text-white text-sm py-2 px-4 rounded-lg font-medium transition">
                                             Apply Filter
                                         </button>
@@ -387,7 +446,7 @@
 
                                 <div
                                     class="group relative bg-white/95 backdrop-blur-sm border-l-4 border-[#023E8A] rounded-xl p-6 shadow-xl hover:shadow-2xl hover:scale-105 hover:-translate-y-2 transition-all duration-300 overflow-hidden">
-                                    <!-- Bubble decorations -->
+                                    {{-- Bubble decorations --}}
                                     <div class="absolute -top-6 -right-6 w-28 h-28 bg-blue-100/60 rounded-full pointer-events-none"></div>
                                     <div class="absolute -top-2 -right-2 w-16 h-16 bg-blue-200/40 rounded-full pointer-events-none"></div>
                                     <div class="flex justify-between items-center mb-3 relative z-10">
@@ -403,17 +462,17 @@
                                         </div>
                                     </div>
                                     <h2 class="text-4xl font-black text-slate-900 mb-2 relative z-10"
-                                        x-text="kpiData.participation_rate?.rate || '0%'">67.0%</h2>
+                                        x-text="kpiRate('participation_rate')">67.0%</h2>
                                     <div class="h-1 w-16 bg-gradient-to-r from-[#023E8A] to-blue-300 rounded-full mb-3 relative z-10">
                                     </div>
                                     <p class="text-xs text-slate-600 font-medium relative z-10"
-                                        x-text="(kpiData.participation_rate?.active_workforce || '0') + 'K Estimate number of people'">
+                                        x-text="kpiCount('participation_rate', 'active_workforce') + 'K Estimate number of people'">
                                     </p>
                                 </div>
 
                                 <div
                                     class="group relative bg-white/95 backdrop-blur-sm border-l-4 border-[#006400] rounded-xl p-6 shadow-xl hover:shadow-2xl hover:scale-105 hover:-translate-y-2 transition-all duration-300 overflow-hidden">
-                                    <!-- Bubble decorations -->
+                                    {{-- Bubble decorations --}}
                                     <div class="absolute -top-6 -right-6 w-28 h-28 bg-green-100/60 rounded-full pointer-events-none"></div>
                                     <div class="absolute -top-2 -right-2 w-16 h-16 bg-green-200/40 rounded-full pointer-events-none"></div>
                                     <div class="flex justify-between items-center mb-3 relative z-10">
@@ -429,18 +488,18 @@
                                         </div>
                                     </div>
                                     <h2 class="text-4xl font-black text-slate-900 mb-2 relative z-10"
-                                        x-text="kpiData.employment_rate?.rate || '0%'">90.0%</h2>
+                                        x-text="kpiRate('employment_rate')">90.0%</h2>
                                     <div
                                         class="h-1 w-16 bg-gradient-to-r from-[#006400] to-green-300 rounded-full mb-3 relative z-10">
                                     </div>
                                     <p class="text-xs text-slate-600 font-medium relative z-10"
-                                        x-text="(kpiData.employment_rate?.count || '0') + 'K Estimate number of people'">
+                                        x-text="kpiCount('employment_rate', 'count') + 'K Estimate number of people'">
                                     </p>
                                 </div>
 
                                 <div
                                     class="group relative bg-white/95 backdrop-blur-sm border-l-4 border-[#FF8C00] rounded-xl p-6 shadow-xl hover:shadow-2xl hover:scale-105 hover:-translate-y-2 transition-all duration-300 overflow-hidden">
-                                    <!-- Bubble decorations -->
+                                    {{-- Bubble decorations --}}
                                     <div class="absolute -top-6 -right-6 w-28 h-28 bg-orange-100/60 rounded-full pointer-events-none"></div>
                                     <div class="absolute -top-2 -right-2 w-16 h-16 bg-orange-200/40 rounded-full pointer-events-none"></div>
                                     <div class="flex justify-between items-center mb-3 relative z-10">
@@ -456,18 +515,18 @@
                                         </div>
                                     </div>
                                     <h2 class="text-4xl font-black text-slate-900 mb-2 relative z-10"
-                                        x-text="kpiData.underemployment_rate?.rate || '0%'">67.0%</h2>
+                                        x-text="kpiRate('underemployment_rate')">67.0%</h2>
                                     <div
                                         class="h-1 w-16 bg-gradient-to-r from-[#FF8C00] to-orange-300 rounded-full mb-3 relative z-10">
                                     </div>
                                     <p class="text-xs text-slate-600 font-medium relative z-10"
-                                        x-text="(kpiData.underemployment_rate?.count || '0') + 'K seeking more hours'">
+                                        x-text="kpiCount('underemployment_rate', 'count') + 'K seeking more hours'">
                                     </p>
                                 </div>
 
                                 <div
                                     class="group relative bg-white/95 backdrop-blur-sm border-l-4 border-[#D30000] rounded-xl p-6 shadow-xl hover:shadow-2xl hover:scale-105 hover:-translate-y-2 transition-all duration-300 overflow-hidden">
-                                    <!-- Bubble decorations -->
+                                    {{-- Bubble decorations --}}
                                     <div class="absolute -top-6 -right-6 w-28 h-28 bg-red-100/60 rounded-full pointer-events-none"></div>
                                     <div class="absolute -top-2 -right-2 w-16 h-16 bg-red-200/40 rounded-full pointer-events-none"></div>
                                     <div class="flex justify-between items-center mb-3 relative z-10">
@@ -484,17 +543,17 @@
                                         </div>
                                     </div>
                                     <h2 class="text-4xl font-black text-slate-900 mb-2 relative z-10"
-                                        x-text="kpiData.unemployment_rate?.rate || '0%'">7.0%</h2>
+                                        x-text="kpiRate('unemployment_rate')">7.0%</h2>
                                     <div class="h-1 w-16 bg-gradient-to-r from-[#D30000] to-red-300 rounded-full mb-3 relative z-10">
                                     </div>
                                     <p class="text-xs text-slate-600 font-medium relative z-10"
-                                        x-text="(kpiData.unemployment_rate?.count || '0') + 'K Estimate number of people'">
+                                        x-text="kpiCount('unemployment_rate', 'count') + 'K Estimate number of people'">
                                     </p>
                                 </div>
 
                             </div>
 
-                            <!--  ANALYSIS BOX -->
+                            {{--  ANALYSIS BOX --}}
                             <div class="bg-white border border-slate-200 rounded-xl shadow-lg overflow-visible">
                                 <div
                                     class="bg-gradient-to-r from-slate-900 via-slate-800 rounded-t-xl to-slate-900 px-6 py-4">
@@ -514,7 +573,7 @@
                                                     x-text="province === 'Regional' ? 'Labor Force Analysis' : 'Provincial Labor Market Analysis'">
                                                     Labor Force Analysis
                                                 </h3>
-                                                <p class="text-slate-300 text-sm" x-text="selectedPeriodLabel === 'Loading...' ? selectedPeriodLabel : `${province} ${selectedPeriodLabel}`">Loading...</p>
+                                                <p class="text-slate-300 text-sm" x-text="selectedPeriodLabel === 'Loading...' ? selectedPeriodLabel : province + ' ' + selectedPeriodLabel">Loading...</p>
                                             </div>
                                         </div>
 
@@ -538,7 +597,7 @@
                                                 <p class="text-xs font-bold text-[#023E8A] uppercase tracking-wide">
                                                     Participation Rate</p>
                                             </div>
-                                            <div x-html="areaText(analysis.lfpr)"
+                                            <div x-rich="areaText(analysis.lfpr)"
                                                 class="text-sm text-slate-700 leading-relaxed"></div>
                                         </div>
 
@@ -557,7 +616,7 @@
                                                 <p class="text-xs font-bold text-[#006400] uppercase tracking-wide">
                                                     Employment Rate</p>
                                             </div>
-                                            <div x-html="analysis.employment"
+                                            <div x-rich="analysis.employment"
                                                 class="text-sm text-slate-700 leading-relaxed"></div>
                                         </div>
 
@@ -576,7 +635,7 @@
                                                 <p class="text-xs font-bold text-[#FF8C00] uppercase tracking-wide">
                                                     Underemployment Rate</p>
                                             </div>
-                                            <div x-html="analysis.underemployment"
+                                            <div x-rich="analysis.underemployment"
                                                 class="text-sm text-slate-700 leading-relaxed"></div>
                                         </div>
 
@@ -594,11 +653,11 @@
                                                 <p class="text-xs font-bold text-[#D30000] uppercase tracking-wide">
                                                     Unemployment Rate</p>
                                             </div>
-                                            <div x-html="analysis.unemployment"
+                                            <div x-rich="analysis.unemployment"
                                                 class="text-sm text-slate-700 leading-relaxed"></div>
                                         </div>
                                     </div>
-                                    <!-- Loading indicator -->
+                                    {{-- Loading indicator --}}
                                     <p x-show="loading"
                                         class="text-xs text-slate-500 animate-pulse mt-4 text-center flex items-center justify-center gap-2">
                                         <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -617,14 +676,12 @@
 
                     <div class="section-connector"></div>
 
-                    <script>
-                        Chart.register(ChartDataLabels);
-                    </script>
-                    <!-- Charts Section -->
-                    <div x-data="{ ...chartFilters(), activeChart: 'labor', chartsExpanded: false }" @province-changed.window="onProvinceChanged($event.detail)" class="w-full max-w-[1760px] mx-auto px-2 sm:px-4 space-y-4 mt-6">{{-- wider than the other sections so the charts have room --}}
+                    {{-- Chart.register(ChartDataLabels) now runs at the top of home.js --}}
+                    {{-- Charts Section --}}
+                    <div x-data="homeCharts" @province-changed.window="onProvinceChanged($event.detail)" class="w-full max-w-[1760px] mx-auto px-2 sm:px-4 space-y-4 mt-6">{{-- wider than the other sections so the charts have room --}}
                         <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 
-                            <!-- Dark Header with Icon -->
+                            {{-- Dark Header with Icon --}}
                             <div @click="chartsExpanded = !chartsExpanded"
                                 class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-6 py-4 cursor-pointer hover:from-slate-700 hover:to-slate-700 transition flex items-center justify-between">
                                 <div class="flex items-center gap-3">
@@ -654,10 +711,10 @@
                             <div x-show="chartsExpanded" x-collapse class="border-t border-slate-200">
                                 <div class="p-3 sm:p-6 space-y-4">
 
-                                    <!-- Centered Tab Navigation — pill-style -->
+                                    {{-- Centered Tab Navigation — pill-style --}}
                                     <div class="flex flex-wrap items-center justify-center gap-1 sm:gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
                                         <button
-                                            @click="activeChart = 'side'; $nextTick(() => { window.laborChart?.resize(); window.unempChart?.resize(); })"
+                                            @click="showChart('side')"
                                             :class="activeChart === 'side'
                                                 ? 'bg-white text-slate-900 shadow font-semibold border border-slate-200'
                                                 : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'"
@@ -665,7 +722,7 @@
                                             Overview
                                         </button>
                                         <button
-                                            @click="activeChart = 'labor'; $nextTick(() => { window.laborChart?.resize(); window.laborChart?.update(); })"
+                                            @click="showChart('labor')"
                                             :class="activeChart === 'labor'
                                                 ? 'bg-white text-blue-700 shadow font-semibold border border-blue-100'
                                                 : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'"
@@ -673,7 +730,7 @@
                                             Labor Force &amp; Employment
                                         </button>
                                         <button
-                                            @click="activeChart = 'compiled'; $nextTick(() => { window.unempChart?.resize(); window.unempChart?.update(); })"
+                                            @click="showChart('compiled')"
                                             :class="activeChart === 'compiled'
                                                 ? 'bg-white text-blue-700 shadow font-semibold border border-blue-100'
                                                 : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'"
@@ -682,12 +739,12 @@
                                         </button>
                                     </div>
 
-                                    <!-- Charts Container -->
+                                    {{-- Charts Container --}}
                                     <div
                                         :class="activeChart === 'side' ? 'grid grid-cols-1 lg:grid-cols-2 gap-6' :
                                             'grid grid-cols-1 gap-6'">
 
-                                        <!-- Labor Force Chart -->
+                                        {{-- Labor Force Chart --}}
                                         <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-sm relative"
                                             x-show="activeChart === 'labor' || activeChart === 'side'" x-transition>
                                             <div class="flex flex-col gap-3 mb-4">
@@ -707,7 +764,7 @@
                                                         Expand
                                                     </button>
                                                     <div class="relative">
-                                                        <button @click="laborOpen = !laborOpen; if(laborOpen) positionDropdown($el, 'labor-dropdown')"
+                                                        <button @click="toggleLaborDropdown($el)"
                                                             id="labor-filter-btn"
                                                             class="text-xs bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-2 rounded-lg flex items-center gap-2 transition">
                                                             <span x-text="laborYearRange" class="whitespace-nowrap"></span>
@@ -778,18 +835,18 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div id="laborSwipeLegend" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2 text-xs text-slate-600" style="display:none;"></div>
+                                            <div id="laborSwipeLegend" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2 text-xs text-slate-600 lmi-home-hidden"></div>
                                             <div class="chart-wrapper">
                                                 {{-- Phones with many quarters: the chart becomes swipeable (axes stay pinned) --}}
-                                                <div id="laborChartScroll" style="position:absolute; inset:0; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;">
-                                                    <div id="laborChartInner" style="position:relative; height:100%; width:100%;">
+                                                <div id="laborChartScroll" class="lmi-home-chart-scroll">
+                                                    <div id="laborChartInner" class="lmi-home-chart-inner">
                                                         <canvas id="laborEmploymentChart"></canvas>
                                                     </div>
                                                 </div>
-                                                <canvas id="laborAxisLeft" aria-hidden="true" style="position:absolute; left:0; display:none; pointer-events:none;"></canvas>
-                                                <canvas id="laborAxisRight" aria-hidden="true" style="position:absolute; right:0; display:none; pointer-events:none;"></canvas>
-                                                <!-- Loading overlay (shown while the chart fetches data) -->
-                                                <div x-show="laborLoading" style="display:none;" role="status" aria-live="polite"
+                                                <canvas id="laborAxisLeft" aria-hidden="true" class="lmi-home-axis lmi-home-axis-left"></canvas>
+                                                <canvas id="laborAxisRight" aria-hidden="true" class="lmi-home-axis lmi-home-axis-right"></canvas>
+                                                {{-- Loading overlay (shown while the chart fetches data) --}}
+                                                <div x-show="laborLoading" x-cloak role="status" aria-live="polite"
                                                     class="absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 bg-white/75 rounded-lg">
                                                     <svg class="w-7 h-7 animate-spin text-slate-700" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -798,13 +855,13 @@
                                                     <span class="text-xs font-semibold text-slate-600">Loading data…</span>
                                                 </div>
                                             </div>
-                                            <p id="laborSwipeHint" class="text-center text-xs text-slate-400 mt-2 italic" style="display:none;">Swipe the chart to see later quarters · tap a bar for values</p>
+                                            <p id="laborSwipeHint" class="text-center text-xs text-slate-400 mt-2 italic lmi-home-hidden">Swipe the chart to see later quarters · tap a bar for values</p>
                                             <p id="laborValueHint" class="text-center text-xs text-slate-400 mt-2 italic">Hover over a bar to see its exact values</p>
-                                            <!-- Mobile tip -->
+                                            {{-- Mobile tip --}}
                                             <p class="block sm:hidden text-center text-xs text-slate-400 mt-2 italic">Tap "Expand" above for a full-screen view</p>
                                         </div>
 
-                                        <!-- Compiled Indicators Chart -->
+                                        {{-- Compiled Indicators Chart --}}
                                         <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-sm relative"
                                             x-show="activeChart === 'compiled' || activeChart === 'side'" x-transition>
                                             <div class="flex flex-col gap-3 mb-4">
@@ -822,7 +879,7 @@
                                                         Expand
                                                     </button>
                                                     <div class="relative">
-                                                        <button @click="unempOpen = !unempOpen; if(unempOpen) positionDropdown($el, 'unemp-dropdown')"
+                                                        <button @click="toggleUnempDropdown($el)"
                                                             id="unemp-filter-btn"
                                                             class="text-xs bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-2 rounded-lg flex items-center gap-2 transition">
                                                             <span x-text="unempYearRange" class="whitespace-nowrap"></span>
@@ -895,14 +952,14 @@
                                             </div>
                                             <div class="chart-wrapper">
                                                 {{-- Phones: swipeable when the quarters don't fit (axis stays pinned) --}}
-                                                <div id="unempChartScroll" style="position:absolute; inset:0; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;">
-                                                    <div id="unempChartInner" style="position:relative; height:100%; width:100%;">
+                                                <div id="unempChartScroll" class="lmi-home-chart-scroll">
+                                                    <div id="unempChartInner" class="lmi-home-chart-inner">
                                                         <canvas id="unemploymentChart"></canvas>
                                                     </div>
                                                 </div>
-                                                <canvas id="unempAxisLeft" aria-hidden="true" style="position:absolute; left:0; display:none; pointer-events:none;"></canvas>
-                                                <!-- Loading overlay (shown while the chart fetches data) -->
-                                                <div x-show="unempLoading" style="display:none;" role="status" aria-live="polite"
+                                                <canvas id="unempAxisLeft" aria-hidden="true" class="lmi-home-axis lmi-home-axis-left"></canvas>
+                                                {{-- Loading overlay (shown while the chart fetches data) --}}
+                                                <div x-show="unempLoading" x-cloak role="status" aria-live="polite"
                                                     class="absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 bg-white/75 rounded-lg">
                                                     <svg class="w-7 h-7 animate-spin text-slate-700" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -911,21 +968,21 @@
                                                     <span class="text-xs font-semibold text-slate-600">Loading data…</span>
                                                 </div>
                                             </div>
-                                            <!-- Phones: compact 2×2 legend (replaces the 4-row legend inside the chart) -->
-                                            <div id="unempLegend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-[11px] font-semibold text-slate-700" style="display:none;"></div>
-                                            <p id="unempValueHint" class="text-center text-xs text-slate-400 mt-2 italic" style="display:none;">Tap the chart to see exact values</p>
-                                            <!-- Mobile tip -->
+                                            {{-- Phones: compact 2×2 legend (replaces the 4-row legend inside the chart) --}}
+                                            <div id="unempLegend" class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-[11px] font-semibold text-slate-700 lmi-home-hidden"></div>
+                                            <p id="unempValueHint" class="text-center text-xs text-slate-400 mt-2 italic lmi-home-hidden">Tap the chart to see exact values</p>
+                                            {{-- Mobile tip --}}
                                             <p class="block sm:hidden text-center text-xs text-slate-400 mt-2 italic">Tap "Expand" above for a full-screen view</p>
                                         </div>
 
-                                        <!-- Modal -->
+                                        {{-- Modal --}}
                                         <div x-show="expandedChart !== null"
                                             x-transition:enter="transition ease-out duration-300"
                                             x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
                                             x-transition:leave="transition ease-in duration-200"
                                             x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
                                             @keydown.escape.window="closeChartModal()"
-                                            class="fixed inset-0 z-50 overflow-y-auto" style="display: none;">
+                                            class="fixed inset-0 z-50 overflow-y-auto" x-cloak>
                                             <div class="fixed inset-0 bg-black/60 bg-opacity-25 transition-opacity"
                                                 @click="closeChartModal()"></div>
                                             <div class="flex min-h-screen items-center justify-center p-4">
@@ -952,14 +1009,14 @@
                                                     </div>
                                                     <div class="flex-1 min-h-0 px-4 sm:px-6 py-3 flex flex-col">
                                                         {{-- Phones (swipe mode): legend pinned above the chart --}}
-                                                        <div id="expandedLegend" class="shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2 text-xs text-slate-600" style="display:none;"></div>
-                                                        <div class="relative w-full flex-1 min-h-0" style="min-height: 280px;">
-                                                            <div id="expandedChartScroll" style="position:absolute; inset:0; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;">
-                                                                <div id="expandedChartInner" style="position:relative; height:100%; width:100%;">
+                                                        <div id="expandedLegend" class="shrink-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mb-2 text-xs text-slate-600 lmi-home-hidden"></div>
+                                                        <div class="relative w-full flex-1 min-h-0 lmi-home-expanded-box">
+                                                            <div id="expandedChartScroll" class="lmi-home-chart-scroll">
+                                                                <div id="expandedChartInner" class="lmi-home-chart-inner">
                                                                     <canvas id="expandedChart"></canvas>
                                                                 </div>
                                                             </div>
-                                                            <canvas id="expandedAxisLeft" aria-hidden="true" style="position:absolute; left:0; display:none; pointer-events:none;"></canvas>
+                                                            <canvas id="expandedAxisLeft" aria-hidden="true" class="lmi-home-axis lmi-home-axis-left"></canvas>
                                                         </div>
                                                     </div>
                                                     <div
@@ -975,9 +1032,9 @@
                                 </div>
                             </div>
                         </div>
-                        <!-- Table Section -->
-                        <div x-data="statsFilter()" @province-changed.window="onProvinceChanged($event.detail)" class="mt-6">
-                            <!-- Section divider -->
+                        {{-- Table Section --}}
+                        <div x-data="statsFilter" @province-changed.window="onProvinceChanged($event.detail)" class="mt-6">
+                            {{-- Section divider --}}
                             <div class="flex items-center gap-3 mb-3 px-1">
                                 <div class="flex-1 h-px bg-slate-300"></div>
                                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-widest">Data Table</span>
@@ -985,7 +1042,7 @@
                             </div>
                             <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
 
-                                <!-- Dark Header with Icon -->
+                                {{-- Dark Header with Icon --}}
                                 <div @click="tableExpanded = !tableExpanded"
                                     class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 px-6 py-4 cursor-pointer hover:from-slate-700 hover:to-slate-700 transition flex items-center justify-between">
                                     <div class="flex items-center gap-3">
@@ -998,7 +1055,7 @@
                                         </div>
                                         <div>
                                             <h3 class="font-bold text-white text-lg"
-                                                x-text="province === 'Regional' ? 'Consolidated Regional Employment Statistics' : `Consolidated ${province} Employment Statistics`">Consolidated Regional Employment
+                                                x-text="province === 'Regional' ? 'Consolidated Regional Employment Statistics' : 'Consolidated ' + province + ' Employment Statistics'">Consolidated Regional Employment
                                                 Statistics</h3>
                                             <p class="text-xs text-slate-300">Summary of Key Employment Indicators
                                                 <span class="italic text-slate-400">In thousands</span>
@@ -1016,12 +1073,12 @@
                                 </div>
 
                                 <div x-show="tableExpanded" x-collapse>
-                                    <!-- Controls -->
+                                    {{-- Controls --}}
                                     <div
                                         class="p-5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-end gap-3">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <div class="relative" x-data="{ open: false }">
-                                                <button @click="open = !open; if(open) positionDropdown($el, 'table-year-dropdown')"
+                                            <div class="relative" x-data="homeDropdown">
+                                                <button @click="toggleDropdown($el, 'table-year-dropdown')"
                                                     id="table-year-btn"
                                                     class="text-xs bg-white hover:bg-slate-50 border border-slate-300 px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
                                                     <span x-text="displayRange"
@@ -1059,7 +1116,7 @@
                                                             </select>
                                                         </div>
                                                     </div>
-                                                    <button @click="applyFilter(); open = false;"
+                                                    <button @click="closeAfter(applyFilter())"
                                                         class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:via-slate-700 hover:to-slate-800 text-white text-sm py-2 px-4 rounded-lg font-bold transition">
                                                         Apply Filter
                                                     </button>
@@ -1078,7 +1135,7 @@
                                         </div>
                                     </div>
                                     {{-- ── MOBILE CARD VIEW (shown on < 768px) ── --}}
-                                    <div class="emp-cards-view px-4 py-4 bg-gray-50 space-y-0" style="max-height: 500px; overflow-y: auto;">
+                                    <div class="emp-cards-view px-4 py-4 bg-gray-50 space-y-0 lmi-home-cards-scroll">
                                         <template x-for="stat in filteredData" :key="'card-'+stat.period">
                                             <div class="emp-card">
                                                 {{-- Period --}}
@@ -1092,9 +1149,9 @@
                                                         <p class="emp-card-highlight-label">Employment rate</p>
                                                         <p class="emp-card-highlight-value" x-text="formatRate(stat.emp_rate)"></p>
                                                     </div>
-                                                    <div style="text-align:right">
+                                                    <div class="lmi-home-text-right">
                                                         <p class="emp-card-highlight-label">Labor force</p>
-                                                        <p style="font-size:18px;font-weight:700;color:#1e40af;margin:0" x-text="formatNumber(stat.labor_force)"></p>
+                                                        <p class="lmi-home-card-lf-value" x-text="formatNumber(stat.labor_force)"></p>
                                                     </div>
                                                 </div>
                                                 {{-- Primary stats: raw counts always visible --}}
@@ -1105,18 +1162,18 @@
                                                     </div>
                                                     <div class="emp-card-stat">
                                                         <p class="emp-card-stat-label">Unemployed</p>
-                                                        <p class="emp-card-stat-value" x-text="stat.unemployed ?? '—'"></p>
+                                                        <p class="emp-card-stat-value" x-text="orDash(stat.unemployed)"></p>
                                                     </div>
                                                 </div>
                                                 <button class="emp-card-expand-btn"
-                                                    onclick="const extra = this.nextElementSibling; extra.classList.toggle('open'); this.querySelector('span').textContent = extra.classList.contains('open') ? 'Hide details' : 'More details'; this.querySelector('svg').style.transform = extra.classList.contains('open') ? 'rotate(180deg)' : '';">
-                                                    <svg style="width:12px;height:12px;transition:transform 0.2s" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                                    @click="toggleCardDetails($el)">
+                                                    <svg class="lmi-home-expand-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                                     <span>More details</span>
                                                 </button>
                                                 <div class="emp-card-extra">
                                                     <div class="emp-card-stat">
                                                         <p class="emp-card-stat-label">Underemployed</p>
-                                                        <p class="emp-card-stat-value" x-text="stat.underemployed ?? '—'"></p>
+                                                        <p class="emp-card-stat-value" x-text="orDash(stat.underemployed)"></p>
                                                     </div>
                                                     <div class="emp-card-stat">
                                                         <p class="emp-card-stat-label">Unemployment rate</p>
@@ -1143,7 +1200,7 @@
                                         </svg>
                                         Scroll horizontally to see all columns
                                     </div>
-                                    <!-- Table -->
+                                    {{-- Table --}}
                                     <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
                                         <table class="w-full min-w-[640px] text-sm border-collapse">
                                             <thead class="sticky top-0">
@@ -1218,7 +1275,7 @@
                     </div>
                 </div>
             </div>
-            <!-- Footer -->
+            {{-- Footer --}}
                 <div class="p-4 bg-slate-50 border-t border-slate-200 text-center">
                     <p class="text-xs text-slate-500">Source: Philippine Statistics Authority; Labor
                         Force Survey</p>
@@ -1226,14 +1283,8 @@
         </div>
     </div>
 
-    {{-- Regional stats passed to JS --}}
-    <script>
-        window.AppData = {
-            regionalStats: @json($regionalStats ?? [])
-        };
-    </script>
-    @vite('resources/js/public/home.js')
-   
+    {{-- Regional stats passed to JS (home.js reads this into window.AppData.regionalStats) --}}
+    <script type="application/json" id="home-regional-stats">@json($regionalStats ?? [])</script>
 
 </body>
 

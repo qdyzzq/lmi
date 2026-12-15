@@ -2,9 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Csp;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * HTTPS enforcement plus standard browser security headers on every response.
@@ -31,9 +35,31 @@ class SecurityHeaders
             return redirect()->secure($request->getRequestUri(), 301);
         }
 
+        Csp::reset();
+        Vite::useCspNonce(Csp::nonce());
+
         $response = $next($request);
 
         $headers = $response->headers;
+
+        // Signed-out visitors and redirects: strict nonce policy. Signed-in staff
+        // screens: baseline policy (see App\Support\Csp).
+        $redirect = $response->isRedirection();
+        $csp = ($request->user() === null || $redirect) ? Csp::strictPolicy() : Csp::BASELINE;
+        if ($enforceHttps || $isHttps) {
+            $csp .= '; upgrade-insecure-requests';
+        }
+        $headers->set('Content-Security-Policy', $csp);
+
+        // A redirect needs only its Location header; the default body repeats the URL.
+        if ($redirect && ! $response instanceof StreamedResponse && ! $response instanceof BinaryFileResponse) {
+            $response->setContent('');
+        }
+
+        // Staff screens hold unpublished data: keep them out of shared caches.
+        if ($request->user() !== null) {
+            $headers->set('Cache-Control', 'no-store, private');
+        }
 
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'SAMEORIGIN');

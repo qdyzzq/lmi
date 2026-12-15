@@ -6,21 +6,21 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Forgot Password - DOLE Labor Market Intelligence</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/css/app.css')
 </head>
 <body class="font-dole-sans">
     <div class="bg-gradient-to-br from-dole-blue via-dole-dark to-dole-red min-h-screen flex items-center justify-center p-5 relative overflow-hidden">
 
-        <!-- Animated background glows -->
-        <div class="absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow" style="background: radial-gradient(circle, rgba(252, 209, 22, 0.1) 0%, transparent 70%);"></div>
-        <div class="absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse" style="background: radial-gradient(circle, rgba(206, 17, 38, 0.08) 0%, transparent 70%);"></div>
+        {{-- Animated background glows --}}
+        <div class="lmi-auth-glow-yellow absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow"></div>
+        <div class="lmi-auth-glow-red absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse"></div>
 
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-[480px] p-12 relative z-10 animate-fade-in-up">
 
-            <!-- Decorative corner accents -->
+            {{-- Decorative corner accents --}}
             <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-dole-blue to-dole-red opacity-[0.08] rounded-tr-3xl rounded-bl-full"></div>
 
-            <!-- Logo & Header -->
+            {{-- Logo & Header --}}
             <div class="text-center mb-8 animate-slide-in-left">
                 <div class="inline-flex flex-col items-center gap-2 mb-5 px-6 py-4 bg-gradient-to-r from-dole-blue/5 to-dole-red/5 rounded-2xl border-2 border-dole-blue/10">
                     <img src="{{ asset('images/dole_logo.png') }}" alt="DOLE Logo" class="w-16 h-16 object-contain drop-shadow-md">
@@ -86,7 +86,7 @@
             </div>
         </div>
 
-        <script>
+        <script nonce="{{ \App\Support\Csp::nonce() }}">
             document.getElementById('forgotForm').addEventListener('submit', function () {
                 const btn = this.querySelector('button[type="submit"]');
                 btn.disabled = true;

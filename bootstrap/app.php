@@ -24,6 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         'audit'        => \App\Http\Middleware\AuditTrail::class,
         ]);
 
+    // CSRF checks without the XSRF-TOKEN cookie (see App\Http\Middleware\PreventRequestForgery).
+    $middleware->web(replace: [
+        \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => \App\Http\Middleware\PreventRequestForgery::class,
+    ]);
+
     // HTTPS redirect + security headers on every response (web and api).
     // Appended so it runs after TrustProxies has resolved the real scheme.
     $middleware->append(\App\Http\Middleware\SecurityHeaders::class);

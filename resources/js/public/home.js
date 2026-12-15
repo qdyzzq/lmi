@@ -1,3 +1,16 @@
+import Alpine, { startAlpine } from './lib/alpine';
+import './lib/charts';
+import './lib/xlsx';
+
+// The datalabels plugin applies to every chart on this page (was an inline <script> in the Blade)
+Chart.register(ChartDataLabels);
+
+// Regional stats from the server (a JSON <script> block in home.blade.php)
+const regionalStatsEl = document.getElementById('home-regional-stats');
+window.AppData = {
+    regionalStats: regionalStatsEl ? JSON.parse(regionalStatsEl.textContent) : []
+};
+
 // ─── Area selection (Regional / Province) shared by every section ───────────
 // Set by areaSelector(); every /api call below sends it as ?province=...
 window.currentProvince = 'Regional';
@@ -86,12 +99,16 @@ function makeFloatingTooltip(scrollId, tipId) {
 
     if (!tooltip || tooltip.opacity === 0) { el.style.display = 'none'; return; }
 
-    const swatch = c => `<span style="display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:-1px; background:${c}"></span>`;
+    // No inline style attributes in innerHTML (CSP): classes from home.blade.php, colour set through el.style below
+    const swatch = () => `<span class="lmi-home-tip-swatch"></span>`;
+    const colors = [];
     const lines = (tooltip.body || []).map((b, i) => {
         const col = tooltip.labelColors?.[i]?.backgroundColor || '#fff';
-        return `<div>${swatch(col)}${b.lines.join(' ')}</div>`;
+        colors.push(col);
+        return `<div>${swatch()}${b.lines.join(' ')}</div>`;
     }).join('');
-    el.innerHTML = `<div style="font-weight:700; margin-bottom:2px;">${(tooltip.title || []).join(' ')}</div>${lines}`;
+    el.innerHTML = `<div class="lmi-home-tip-title">${(tooltip.title || []).join(' ')}</div>${lines}`;
+    el.querySelectorAll('.lmi-home-tip-swatch').forEach((s, i) => { s.style.background = colors[i]; });
     el.style.display = 'block';
 
     // keep it between the two pinned axes, just above the chart area
@@ -103,6 +120,7 @@ function makeFloatingTooltip(scrollId, tipId) {
     const maxX = box.clientWidth - rightPin - w - 4;
     el.style.left = Math.max(minX, Math.min(maxX, visibleX - w / 2)) + 'px';
     el.style.top  = Math.max(0, chart.chartArea.top + 4) + 'px';
+  };
 }
 
 // Swipe mode: legend outside the scrolling area so it never scrolls away.
@@ -124,7 +142,8 @@ function laborRenderSwipeLegend(chart, show, elId = 'laborSwipeLegend') {
         btn.style.opacity = visible ? '1' : '0.4';
         btn.style.textDecoration = visible ? 'none' : 'line-through';
         btn.setAttribute('aria-pressed', String(visible));
-        btn.innerHTML = `<span style="width:10px; height:10px; border-radius:50%; background:${color}; display:inline-block;"></span>${ds.label}`;
+        btn.innerHTML = `<span class="lmi-home-legend-dot"></span>${ds.label}`;
+        btn.firstElementChild.style.background = color;
         btn.addEventListener('click', () => {
             chart.setDatasetVisibility(i, !chart.isDatasetVisible(i));
             chart.update();
@@ -132,7 +151,6 @@ function laborRenderSwipeLegend(chart, show, elId = 'laborSwipeLegend') {
         });
         el.appendChild(btn);
     });
-  };
 }
 const laborFloatingTooltip = makeFloatingTooltip('laborChartScroll', 'laborTooltip');
 const unempFloatingTooltip = makeFloatingTooltip('unempChartScroll', 'unempTooltip');
@@ -361,8 +379,9 @@ function unempChartLayout() {
                 btn.style.opacity = visible ? '1' : '0.4';
                 btn.style.textDecoration = visible ? 'none' : 'line-through';
                 btn.setAttribute('aria-pressed', String(visible));
-                btn.innerHTML = `<span style="width:9px; height:9px; border-radius:50%; flex-shrink:0; background:${ds.borderColor};"></span>`
+                btn.innerHTML = `<span class="lmi-home-legend-dot-sm"></span>`
                     + `<span>${String(ds.label).toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}</span>`;
+                btn.firstElementChild.style.background = ds.borderColor;
                 btn.addEventListener('click', () => {
                     chart.setDatasetVisibility(i, !chart.isDatasetVisible(i));
                     chart.update();
@@ -504,6 +523,19 @@ function statsFilter() {
 
                 formatRate(value) {
                     return parseFloat(value).toFixed(1) + '%';
+                },
+
+                // Mobile cards: missing counts show as a dash
+                orDash(value) {
+                    return value ?? '—';
+                },
+
+                // Mobile cards: "More details" / "Hide details" button (was an inline onclick)
+                toggleCardDetails(btn) {
+                    const extra = btn.nextElementSibling;
+                    extra.classList.toggle('open');
+                    btn.querySelector('span').textContent = extra.classList.contains('open') ? 'Hide details' : 'More details';
+                    btn.querySelector('svg').style.transform = extra.classList.contains('open') ? 'rotate(180deg)' : '';
                 },
 
                 formatPeriod(period) {
@@ -775,6 +807,19 @@ function statsFilter() {
                     this.pendingYear = '';
                     this.pendingMonth = '';
                     await this.init();
+                },
+
+                // KPI cards: rate / count of one indicator, with the old fallbacks
+                kpiRate(key) {
+                    return this.kpiData[key]?.rate || '0%';
+                },
+                kpiCount(key, field) {
+                    return this.kpiData[key]?.[field] || '0';
+                },
+
+                // Quarter dropdown: month number → label
+                quarterLabel(month) {
+                    return { 0: 'Annual', 1: 'Jan', 4: 'Apr', 7: 'Jul', 10: 'Oct' }[month] ?? month;
                 },
 
                 // For a province, "The Region's" / "The country's" in the analysis
@@ -1128,7 +1173,34 @@ function statsFilter() {
                     await this.updateUnempChart();
                 },
 
-                // Modal 
+                // Tab buttons: switch chart, then let Chart.js re-measure once it is visible
+                showChart(name) {
+                    this.activeChart = name;
+                    this.$nextTick(() => {
+                        if (name === 'side') {
+                            window.laborChart?.resize();
+                            window.unempChart?.resize();
+                        } else if (name === 'labor') {
+                            window.laborChart?.resize();
+                            window.laborChart?.update();
+                        } else if (name === 'compiled') {
+                            window.unempChart?.resize();
+                            window.unempChart?.update();
+                        }
+                    });
+                },
+
+                // Year-range buttons of the two charts
+                toggleLaborDropdown(btn) {
+                    this.laborOpen = !this.laborOpen;
+                    if (this.laborOpen) positionDropdown(btn, 'labor-dropdown');
+                },
+                toggleUnempDropdown(btn) {
+                    this.unempOpen = !this.unempOpen;
+                    if (this.unempOpen) positionDropdown(btn, 'unemp-dropdown');
+                },
+
+                // Modal
                 openChartModal(chartType) {
                     this.expandedChart = chartType;
                     document.body.classList.add('overflow-hidden');
@@ -2298,3 +2370,36 @@ window.kpiPeriodFilter  = kpiPeriodFilter;
 window.chartFilters     = chartFilters;
 window.showToast        = showToast;
 window.positionDropdown = positionDropdown;
+
+// ─── Alpine components (CSP build: x-data names a registered component) ─────
+// "Scroll to explore" arrow under the hero image
+Alpine.data('homeScrollHint', () => ({
+    menuOpen: false,
+    scrollToKpi() {
+        const element = document.getElementById('kpi-section');
+        if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    },
+}));
+
+// Small "Change Period" / table year-range dropdowns
+Alpine.data('homeDropdown', () => ({
+    open: false,
+    toggleDropdown(btn, dropdownId) {
+        this.open = !this.open;
+        if (this.open) positionDropdown(btn, dropdownId);
+    },
+    // @click="closeAfter(applyFilter())": run the filter, then close
+    closeAfter() {
+        this.open = false;
+    },
+}));
+
+Alpine.data('areaSelector', areaSelector);
+Alpine.data('kpiPeriodFilter', kpiPeriodFilter);
+Alpine.data('statsFilter', statsFilter);
+// Charts section (was x-data="{ ...chartFilters(), activeChart: 'labor', chartsExpanded: false }")
+Alpine.data('homeCharts', () => ({ ...chartFilters(), activeChart: 'labor', chartsExpanded: false }));
+
+startAlpine();

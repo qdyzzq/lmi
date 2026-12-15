@@ -106,3 +106,9 @@ details:not([open]) > .details-content {
 }
 
 [x-cloak] { display: none !important; }
+/* Sign-in and password pages: these replace inline style="" attributes,
+   which the strict Content Security Policy (App\Support\Csp) blocks. */
+.lmi-auth-delay { animation-delay: 0.4s; animation-fill-mode: backwards; }
+.lmi-auth-glow-red { background: radial-gradient(circle, rgba(206, 17, 38, 0.08) 0%, transparent 70%); }
+.lmi-auth-glow-yellow { background: radial-gradient(circle, rgba(252, 209, 22, 0.1) 0%, transparent 70%); }
+.lmi-auth-corner { clip-path: polygon(0 50%, 50% 100%, 0 100%); }

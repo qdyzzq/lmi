@@ -17,7 +17,7 @@
 
     <div class="bg-gradient-to-br from-dole-blue via-dole-dark to-dole-red min-h-screen flex items-center justify-center p-5 relative overflow-hidden">
 
-        <div class="absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow" style="background: radial-gradient(circle, rgba(252, 209, 22, 0.1) 0%, transparent 70%);"></div>
+        <div class="lmi-auth-glow-yellow absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow"></div>
 
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-[480px] p-12 relative z-10 animate-fade-in-up">
 
@@ -82,7 +82,7 @@
             </div>
         </div>
 
-        <script>
+        <script nonce="{{ \App\Support\Csp::nonce() }}">
             document.getElementById('changeForm').addEventListener('submit', function () {
                 const btn = this.querySelector('button[type="submit"]');
                 btn.disabled = true;

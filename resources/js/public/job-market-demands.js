@@ -1,5 +1,11 @@
 // ─── Job Market Demands — Public JS ─────────────────────────────────────────
-// All Blade PHP values are injected via window._jobMarketData (set inline in the blade).
+// All Blade PHP values are injected via window._jobMarketData (read from the
+// <script type="application/json" id="jobMarketData"> block in the blade).
+import Alpine, { startAlpine } from './lib/alpine';
+import './lib/charts';
+import './lib/xlsx';
+
+window._jobMarketData = JSON.parse(document.getElementById('jobMarketData')?.textContent || '{}');
 
 // Toggle role details function
 function toggleRoleDetails(submissionId, index) {
@@ -3312,7 +3318,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     rolesList.innerHTML = '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">' +
                         json.roles.map(role => `
                             <div class="role-card border border-slate-200 rounded-lg overflow-hidden hover:border-blue-400 transition cursor-pointer"
-                                 onclick="toggleRoleDetails(${role.submission_id}, ${role.index})">
+                                 data-jmd-click="toggleRoleDetails" data-submission-id="${role.submission_id}" data-index="${role.index}">
                                 <div class="p-3 bg-white hover:bg-slate-50 transition">
                                     <div class="flex items-start justify-between">
                                         <div class="flex-1">
@@ -3360,6 +3366,7 @@ document.addEventListener("DOMContentLoaded", function () {
                                 </div>
                             </div>`
                         ).join('') + '</div>';
+                    bindJmdClicks(rolesList);
                 }
             }
 
@@ -4124,3 +4131,130 @@ window.switchContactType = switchContactType;
 window.expandChart       = expandChart;
 window.closeChart        = closeChart;
 window.updateChart       = updateChart;
+
+// ─── Inline-handler replacements (CSP) ───────────────────────────────────────
+// The strict Content Security Policy blocks inline onclick / oninput attributes,
+// so the Blade marks elements with data-jmd-click="<name>" (plus data-jmd-arg when
+// the old call had an argument) and they are wired up here instead.
+const jmdClickActions = {
+    // Hero "Scroll to explore" link
+    scrollToJobMarket(el, e) {
+        e.preventDefault();
+        document.getElementById('job-market-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    // Chart modal inner panel: keep clicks inside it from closing the modal
+    stopPropagation(el, e) {
+        e.stopPropagation();
+    },
+    toggleRoleDetails(el) {
+        toggleRoleDetails(el.dataset.submissionId, el.dataset.index);
+    },
+    filterSkills(el) {
+        filterSkills(el.dataset.sector);
+    },
+};
+
+const jmdBoundClicks = new WeakSet();
+
+function bindJmdClicks(root) {
+    root.querySelectorAll('[data-jmd-click]').forEach(el => {
+        if (jmdBoundClicks.has(el)) return;
+        jmdBoundClicks.add(el);
+
+        el.addEventListener('click', e => {
+            const name = el.dataset.jmdClick;
+            if (jmdClickActions[name]) {
+                jmdClickActions[name](el, e);
+            } else if (el.dataset.jmdArg !== undefined) {
+                window[name](el.dataset.jmdArg);
+            } else {
+                window[name]();
+            }
+        });
+    });
+}
+
+bindJmdClicks(document);
+
+// Mobile number: digits only (was an inline oninput handler)
+document.querySelectorAll('[data-jmd-digits-only]').forEach(input => {
+    input.addEventListener('input', () => {
+        input.value = input.value.replace(/[^0-9]/g, '');
+    });
+});
+
+// ─── Alpine: "Critical Skills Requirements" table ───────────────────────────
+// Was an inline x-data object in the blade; the Alpine CSP build needs it registered.
+Alpine.data('jmdMatrixTable', () => ({
+    openItem: null,
+    currentPage: 1,
+    itemsPerPage: 10,
+    matrixFilterActive: false,
+    matrixShowAll: false,
+    tableData: [],
+    init() {
+        // window.matrixResultsData is set by the JS file inside DOMContentLoaded,
+        // which may run AFTER Alpine boots. Seed directly from the raw Blade data
+        // so the table is never empty on first render.
+        const raw = (window._jobMarketData?.matrixResults || []);
+        this.tableData = raw.map(r => ({
+            ...r,
+            salary_range: r.salary_range ?? ''
+        }));
+    },
+    get sortedData() {
+        const impactOrder = { 'High': 1, 'Medium': 2, 'Low': 3 };
+        return (this.tableData || []).slice().sort((a, b) => {
+            const impactA = impactOrder[a.impact] || 2; // Default to Medium if no impact
+            const impactB = impactOrder[b.impact] || 2;
+            return impactA - impactB;
+        });
+    },
+    get totalPages() {
+        if (this.matrixShowAll) return 1;
+        return Math.ceil((this.sortedData?.length || 0) / this.itemsPerPage);
+    },
+    get paginatedData() {
+        if (this.matrixShowAll) return this.sortedData;
+        const start = (this.currentPage - 1) * this.itemsPerPage;
+        const end = start + this.itemsPerPage;
+        return this.sortedData.slice(start, end);
+    },
+    nextPage() {
+        if (this.currentPage < this.totalPages) {
+            this.currentPage++;
+            this.openItem = null;
+        }
+    },
+    prevPage() {
+        if (this.currentPage > 1) {
+            this.currentPage--;
+            this.openItem = null;
+        }
+    },
+    goToPage(page) {
+        this.currentPage = page;
+        this.openItem = null;
+    },
+    // @matrix-filter-update (dispatched by matrixApplyToAlpine)
+    onMatrixFilterUpdate(event) {
+        this.tableData          = event.detail.tableData;
+        this.matrixFilterActive = event.detail.filterActive;
+        this.matrixShowAll      = event.detail.showAll;
+        this.currentPage        = 1;
+        this.openItem           = null;
+    },
+    // "Showing X to <this> of N results"
+    showingTo() {
+        const total = this.totalResults();
+        return this.matrixShowAll ? total : Math.min(this.currentPage * this.itemsPerPage, total);
+    },
+    totalResults() {
+        return this.sortedData?.length || 0;
+    },
+    formatNumber(value) {
+        return Number(value).toLocaleString();
+    },
+}));
+
+startAlpine();

@@ -2,6 +2,12 @@
 // No Blade PHP data is injected into this file — all data is fetched via API.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Alpine (CSP build) and Chart.js + datalabels, bundled instead of the old CDN
+// scripts. Imports run first, so window.Chart / window.ChartDataLabels exist
+// when the code below runs. startAlpine() is called once at the end of the file.
+import Alpine, { startAlpine } from './lib/alpine';
+import './lib/charts';
+
 // ─── Discipline Colors, Alpine Component & Chart Logic (Block 1) ──────────────
 // ── Fixed discipline-to-color map ──────────────────────────────────────────
     // Colors are permanently assigned by discipline name so they never shift
@@ -433,6 +439,151 @@
             // Delegates to the global fixed color map so colors never change by rank/value
             getDisciplineColor(discipline) {
                 return getDeepBlueForDiscipline(discipline);
+            },
+
+            // ── Template helpers ─────────────────────────────────────────────
+            // The Alpine CSP build cannot run arrow functions, template literals,
+            // `??` or globals (Math, document, ...) inside x-* attributes, so the
+            // Blade template calls these methods instead.
+
+            // Hero "Scroll to explore" link
+            scrollToKpi() {
+                const element = document.getElementById('kpi-section');
+                if (element) {
+                    element.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            },
+
+            // value ?? fallback
+            valueOr(value, fallback) {
+                return value ?? fallback;
+            },
+
+            // Projected Graduates card badge, e.g. "60.00% rate"
+            graduationRateLabel() {
+                return `${parseFloat(this.graduationRateData.graduation_rate).toFixed(2)}% rate`;
+            },
+
+            // Discipline share as "12.3%"
+            formatShare(value) {
+                return parseFloat(value).toFixed(1) + '%';
+            },
+
+            // Legend dot colour (fixed Deep Blue per discipline)
+            disciplineDotStyle(discipline) {
+                return { backgroundColor: getDeepBlueForDiscipline(discipline) };
+            },
+
+            // Discipline shares sorted highest → lowest, as [key, share, index]
+            sortedDisciplineShares() {
+                return Object.entries(this.disciplineShares || {})
+                    .sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]))
+                    .map((e, i) => [...e, i]);
+            },
+
+            // Pie legends: left = top half (highest values), right = bottom half
+            pieLegendLeft() {
+                const entries = this.sortedDisciplineShares();
+                return entries.slice(0, Math.ceil(entries.length / 2));
+            },
+
+            pieLegendRight() {
+                const entries = this.sortedDisciplineShares();
+                return entries.slice(Math.ceil(entries.length / 2));
+            },
+
+            // Mobile mini legend below the pie chart
+            pieLegendTop() {
+                return this.sortedDisciplineShares().slice(0, 6);
+            },
+
+            // Province <select> of the Enrollment Overview / Enrollment by Discipline panels
+            changeEnrollmentProvince() {
+                return this.loadEnrollmentYearsForProvince(this.selectedEnrollmentProvince)
+                    .then(() => this.loadEnrollmentData());
+            },
+
+            // Province <select> of the Enrollment Trend panel
+            changeTrendProvince() {
+                return this.loadTrendYearsForProvince(this.selectedTrendProvince)
+                    .then(() => this.buildEnrollmentTrendChart());
+            },
+
+            // Enrollment Trend desktop chart box
+            trendChartBoxStyle() {
+                return { height: `${Math.max(500, this.trendDataCount * 55)}px` };
+            },
+
+            // Enrollment by Discipline rows, highest count first (mobile list)
+            sortedEnrollmentData() {
+                return [...this.enrollmentData].sort((a, b) => b.count - a.count);
+            },
+
+            // Enrollment by Discipline mobile bar (width relative to the top discipline)
+            disciplineBarStyle(row, rowIndex) {
+                const width = this.getTotalEnrollment() > 0
+                    ? (row.count / this.sortedEnrollmentData()[0].count * 100)
+                    : 0;
+                return {
+                    width: `${width}%`,
+                    background: 'linear-gradient(to right, rgb(30,58,138), rgb(96,165,250))',
+                    animationDelay: `${rowIndex * 40 + 80}ms`
+                };
+            },
+
+            // Enrollment by Discipline modal chart box
+            disciplineModalChartStyle() {
+                return {
+                    height: `${Math.max(this.enrollmentData.length * 52, 300)}px`,
+                    minHeight: '200px',
+                    width: '100%'
+                };
+            },
+
+            // Licensure rows, highest passing rate first (mobile list)
+            sortedLicensureData() {
+                return [...this.getFilteredData()].sort((a, b) => b.passing_rate - a.passing_rate);
+            },
+
+            // Licensure mobile bar: sector colour (or slate) interpolated by rank, like the desktop chart
+            licensureBarStyle(item, rowIndex) {
+                const total = this.getFilteredData().length;
+                const factor = total > 1 ? rowIndex / (total - 1) : 0;
+                let sR, sG, sB, eR, eG, eB;
+                const hex = this.sectorColors[this.selectedSector];
+                if (this.selectedSector !== 'all' && hex) {
+                    const h = hex.replace('#','');
+                    const br = parseInt(h.substring(0,2),16);
+                    const bg = parseInt(h.substring(2,4),16);
+                    const bb = parseInt(h.substring(4,6),16);
+                    sR = Math.round(br * 0.5); sG = Math.round(bg * 0.5); sB = Math.round(bb * 0.5);
+                    eR = Math.min(255, Math.round(br + (255-br)*0.6));
+                    eG = Math.min(255, Math.round(bg + (255-bg)*0.6));
+                    eB = Math.min(255, Math.round(bb + (255-bb)*0.6));
+                } else {
+                    sR=30;  sG=41;  sB=59;
+                    eR=241; eG=245; eB=249;
+                }
+                const r = Math.round(sR + (eR-sR) * factor);
+                const g = Math.round(sG + (eG-sG) * factor);
+                const b = Math.round(sB + (eB-sB) * factor);
+                return {
+                    width: `${item.passing_rate}%`,
+                    background: `rgb(${r},${g},${b})`,
+                    animationDelay: `${rowIndex * 40 + 80}ms`
+                };
+            },
+
+            // Licensure modal chart box
+            licensureModalChartStyle() {
+                return {
+                    height: `${this.getExpandedChartHeight()}px`,
+                    minHeight: '200px',
+                    width: '100%'
+                };
             },
 
             async loadData() {
@@ -2224,6 +2375,50 @@
                 await this.buildEnrollmentTrendChart();
             }
         }));
+
+        // ── Collapsible panels (nested inside licensureChartData) ─────────────
+        // Their methods run with the merged Alpine scope as `this`, so the
+        // licensureChartData methods (updateTrendChart, loadData, ...) are reachable.
+
+        // Enrollment Trend panel: rebuild the chart each time it is opened
+        Alpine.data('supplyTrendPanel', () => ({
+            enrollmentTrendExpanded: false,
+
+            toggleEnrollmentTrend() {
+                this.enrollmentTrendExpanded = !this.enrollmentTrendExpanded;
+                if (this.enrollmentTrendExpanded) {
+                    setTimeout(() => { this.updateTrendChart(); }, 100);
+                }
+            },
+        }));
+
+        // Enrollment by Discipline panel: load the data the first time it is opened
+        Alpine.data('supplyDisciplinePanel', () => ({
+            disciplineEnrollmentExpanded: false,
+            disciplineEnrollmentInitialized: false,
+
+            toggleDisciplineEnrollment() {
+                this.disciplineEnrollmentExpanded = !this.disciplineEnrollmentExpanded;
+                if (this.disciplineEnrollmentExpanded && !this.disciplineEnrollmentInitialized) {
+                    this.disciplineEnrollmentInitialized = true;
+                    setTimeout(() => this.loadEnrollmentData(), 100);
+                }
+            },
+        }));
+
+        // Licensure Passing Rates panel: load the data the first time it is opened
+        Alpine.data('supplyLicensurePanel', () => ({
+            licensureExpanded: false,
+            licensureInitialized: false,
+
+            toggleLicensure() {
+                this.licensureExpanded = !this.licensureExpanded;
+                if (this.licensureExpanded && !this.licensureInitialized) {
+                    this.licensureInitialized = true;
+                    setTimeout(() => { this.loadData(); }, 100);
+                }
+            },
+        }));
     });
 
 // ─── Chart Manager (Block 2) ──────────────────────────────────────────────────
@@ -2438,7 +2633,7 @@
 document.addEventListener('alpine:init', () => {
     // Wait for Alpine to be ready, then override the functions
     setTimeout(() => {
-        const alpineComponent = Alpine.$data(document.querySelector('[x-data="licensureChartData()"]'));
+        const alpineComponent = Alpine.$data(document.querySelector('[x-data="licensureChartData"]'));
         if (alpineComponent) {
             // removed debug log
             
@@ -2459,3 +2654,6 @@ document.addEventListener('alpine:init', () => {
 // Expose the chart manager for any inline usage.
 window.cleanChartManager = window.cleanChartManager || {};
 window.getDeepBlueForDiscipline = getDeepBlueForDiscipline;
+
+// All components and alpine:init listeners are registered — start Alpine.
+startAlpine();

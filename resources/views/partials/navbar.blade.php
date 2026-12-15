@@ -1,28 +1,4 @@
-<nav x-data="{
-    scrollingDown: false,
-    lastScrollTop: 0,
-    isAtTop: true,
-    isScrolled: false,
-    mobileMenuOpen: false,
-    init() {
-        window.addEventListener('scroll', () => {
-            let scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-            this.isAtTop = scrollTop < 50;
-            this.isScrolled = scrollTop >= 50;
-
-            if (scrollTop > this.lastScrollTop && scrollTop > 100) {
-                {{-- Never hide the navbar while the mobile menu is open --}}
-                if (!this.mobileMenuOpen) {
-                    this.scrollingDown = true;
-                }
-            } else if (scrollTop < this.lastScrollTop) {
-                this.scrollingDown = false;
-            }
-
-            this.lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
-        });
-    }
-}"
+<nav x-data="lmiNavbar"
     :class="{
         '-translate-y-full': scrollingDown && !mobileMenuOpen,
         'translate-y-0': !scrollingDown || mobileMenuOpen,
@@ -35,7 +11,7 @@
     <div class="w-full px-4 transition-all duration-300" :class="isScrolled ? 'py-2' : 'py-3'">
         <div class="flex items-center justify-between gap-4">
 
-            <!-- Logo & Brand -->
+            {{-- Logo & Brand --}}
             {{--
                 Mobile: logo is always w-9 h-9 (small) so burger icon always has room.
                 Desktop (xl+): logo animates between w-14 h-14 and w-9 h-9 based on scroll.
@@ -62,7 +38,7 @@
                 </div>
             </div>
 
-            <!-- Navigation Links (desktop only) -->
+            {{-- Navigation Links (desktop only) --}}
             <div class="hidden xl:flex items-center gap-1 min-w-0 flex-1 justify-end transition-all duration-300"
                 :class="isScrolled ? 'gap-0.5' : 'gap-1'">
 
@@ -157,7 +133,7 @@
 
             </div>
 
-            <!-- Mobile Menu Button -->
+            {{-- Mobile Menu Button --}}
             <button
                 class="xl:hidden p-2.5 rounded-lg text-slate-200 hover:bg-white/10 hover:text-white transition-all duration-200 shrink-0"
                 @click.stop="mobileMenuOpen = !mobileMenuOpen"
@@ -192,8 +168,8 @@
         x-transition:leave-start="opacity-100 translate-y-0"
         x-transition:leave-end="opacity-0 -translate-y-2"
         class="xl:hidden  left-0 right-0 z-40 bg-slate-900 border-t border-white/10 shadow-2xl"
-        :style="'top: ' + $el.closest('nav').offsetHeight + 'px'"
-        style="display: none;">
+        :style="menuTop($el)"
+        x-cloak>
         <div class="px-6 py-4 space-y-2">
             <a href="{{ route('Public.Module1.home') }}"
                 @click="mobileMenuOpen = false"

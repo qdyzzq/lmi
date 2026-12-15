@@ -6,10 +6,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/css/app.css')
 
     <title>Labor Market Data</title>
-    <style>
+    <style nonce="{{ \App\Support\Csp::nonce() }}">
         [x-cloak] {
             display: none !important;
         }
@@ -358,9 +358,45 @@
                 width: auto;
             }
         }
+
+        /* Replacements for the old inline style attributes (blocked by the CSP) */
+        .lmi-jmd-hero-title {
+            font-size: clamp(1.25rem, 4vw, 3.5rem);
+            text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);
+        }
+
+        .lmi-jmd-hero-subtitle {
+            font-size: clamp(0.75rem, 1.5vw, 1.125rem);
+            text-shadow: 0 1px 8px rgba(0,0,0,1);
+        }
+
+        /* Hidden until the page JS sets el.style.display (no !important, so the inline value wins) */
+        .lmi-jmd-hidden {
+            display: none;
+        }
+
+        #sector-filter-scroll {
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #sector-filter-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .lmi-jmd-col-full {
+            grid-column: 1 / -1;
+        }
+
+        .lmi-jmd-min-w-140 {
+            min-width: 140px;
+        }
+
+        .lmi-jmd-z-top {
+            z-index: 9999;
+        }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <style>
+    <style nonce="{{ \App\Support\Csp::nonce() }}">
         /* ── Trigger button ── */
         #matrixFilterTrigger {
             display: inline-flex;
@@ -956,12 +992,10 @@
 
             <div class="relative z-10 h-full flex items-center justify-center px-4">
                 <div class="text-center text-white pointer-events-none">
-                    <h1 class="text-white font-black leading-tight tracking-tight"
-                        style="font-size: clamp(1.25rem, 4vw, 3.5rem); text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);">
+                    <h1 class="text-white font-black leading-tight tracking-tight lmi-jmd-hero-title">
                         Davao Regional Labor Demand
                     </h1>
-                    <p class="text-slate-200 font-medium mt-2"
-                        style="font-size: clamp(0.75rem, 1.5vw, 1.125rem); text-shadow: 0 1px 8px rgba(0,0,0,1);">
+                    <p class="text-slate-200 font-medium mt-2 lmi-jmd-hero-subtitle">
                         Regional Labor Market Information & Trends
                     </p>
                 </div>
@@ -970,7 +1004,7 @@
             <div
                 class="absolute bottom-6 sm:bottom-16 md:bottom-24 lg:bottom-32 left-1/2 transform -translate-x-1/2 z-20 animate-bounce">
                 <a href="#job-market-section" class="flex flex-col items-center cursor-pointer group"
-                    onclick="event.preventDefault(); document.getElementById('job-market-section').scrollIntoView({ behavior: 'smooth', block: 'start' });">
+                    data-jmd-click="scrollToJobMarket">
                     <svg class="w-8 h-8 text-white group-hover:text-blue-300 transition-colors" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1035,7 +1069,7 @@
 
                                         <div class="relative" id="htfFilterWrapper">
 
-                                            <button id="htfFilterTrigger" type="button" onclick="htfPanelToggle()">
+                                            <button id="htfFilterTrigger" type="button" data-jmd-click="htfPanelToggle">
                                                 <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor"
                                                     viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round"
@@ -1055,9 +1089,9 @@
                                                     <div class="mfp-mode-toggle">
                                                         <button type="button" class="mfp-mode-btn mfp-mode-active"
                                                             id="htfModeRange"
-                                                            onclick="htfSetMode('range')">Range</button>
+                                                            data-jmd-click="htfSetMode" data-jmd-arg="range">Range</button>
                                                         <button type="button" class="mfp-mode-btn" id="htfModeExact"
-                                                            onclick="htfSetMode('exact')">Exact</button>
+                                                            data-jmd-click="htfSetMode" data-jmd-arg="exact">Exact</button>
                                                     </div>
                                                     <p class="mfp-mode-hint" id="htfModeHint">Select
                                                         <strong>From</strong> &amp; <strong>To</strong> year — all years
@@ -1084,7 +1118,7 @@
 
                                                 <div class="htfp-footer">
                                                     <button class="htfp-btn-apply" type="button"
-                                                        onclick="htfPanelApply()">
+                                                        data-jmd-click="htfPanelApply">
                                                         <svg class="w-3 h-3" fill="none" stroke="currentColor"
                                                             viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -1093,12 +1127,12 @@
                                                         Apply
                                                     </button>
                                                     <button class="htfp-btn-reset" type="button"
-                                                        onclick="htfPanelReset()">Reset</button>
+                                                        data-jmd-click="htfPanelReset">Reset</button>
                                                 </div>
                                             </div>
                                         </div>
-                                        <svg id="htfSpinner" class="w-4 h-4 text-blue-400 animate-spin"
-                                            fill="none" viewBox="0 0 24 24" style="display:none">
+                                        <svg id="htfSpinner" class="w-4 h-4 text-blue-400 animate-spin lmi-jmd-hidden"
+                                            fill="none" viewBox="0 0 24 24">
                                             <circle class="opacity-25" cx="12" cy="12" r="10"
                                                 stroke="currentColor" stroke-width="4"></circle>
                                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z">
@@ -1107,8 +1141,7 @@
 
                                     </div>
                                     <p id="htfArchiveBadge"
-                                        class="mt-2 text-xs text-amber-700 font-medium items-center gap-1"
-                                        style="display:{{ ($htf_is_archive ?? false) ? 'flex' : 'none' }}">
+                                        class="mt-2 text-xs text-amber-700 font-medium items-center gap-1 {{ ($htf_is_archive ?? false) ? 'flex' : 'lmi-jmd-hidden' }}">
                                         <svg class="w-3 h-3 inline-block flex-shrink-0 mr-1" fill="none"
                                             stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1151,7 +1184,7 @@
                                                 @endphp
 
                                                 <div class="role-card border border-slate-200 rounded-lg overflow-hidden hover:border-blue-400 transition cursor-pointer"
-                                                    onclick="toggleRoleDetails({{ $submission->id }}, {{ $index }})">
+                                                    data-jmd-click="toggleRoleDetails" data-submission-id="{{ $submission->id }}" data-index="{{ $index }}">
 
                                                     <div class="p-3 bg-white hover:bg-slate-50 transition">
                                                         <div class="flex items-start justify-between">
@@ -1288,7 +1321,7 @@
                                         @foreach ($approvedSubmissions as $submission)
                                             @foreach ($submission->hardToFillRoles as $index => $role)
                                                 <div class="role-card border border-slate-200 rounded-lg overflow-hidden hover:border-blue-400 transition cursor-pointer"
-                                                    onclick="toggleRoleDetails({{ $submission->id }}, {{ $index }})">
+                                                    data-jmd-click="toggleRoleDetails" data-submission-id="{{ $submission->id }}" data-index="{{ $index }}">
 
                                                     <div class="p-3 bg-white hover:bg-slate-50 transition">
                                                         <div class="flex items-start justify-between">
@@ -1344,13 +1377,13 @@
 
                     <div id="chartModal"
                         class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 sm:p-4"
-                        onclick="closeChart()">
+                        data-jmd-click="closeChart">
                         <div class="bg-white rounded-xl shadow-2xl w-full h-full sm:w-11/12 sm:h-5/6 p-4 sm:p-6 relative flex flex-col"
-                            onclick="event.stopPropagation()">
+                            data-jmd-click="stopPropagation">
                             <div class="flex justify-between items-start gap-2 mb-3 sm:mb-4 flex-shrink-0">
                                 <h3 class="text-base sm:text-xl font-bold text-gray-800 leading-tight">High-Volume Job
                                     Titles - Expanded View</h3>
-                                <button onclick="closeChart()"
+                                <button data-jmd-click="closeChart"
                                     class="flex-shrink-0 p-2 hover:bg-gray-100 rounded-lg transition">
                                     <svg class="w-5 h-5 sm:w-6 sm:h-6 text-gray-600" fill="none"
                                         stroke="currentColor" viewBox="0 0 24 24">
@@ -1375,7 +1408,7 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <div class="relative" id="sectorFilterWrapper">
-                                    <button id="sectorFilterTrigger" type="button" onclick="sgpToggle()">
+                                    <button id="sectorFilterTrigger" type="button" data-jmd-click="sgpToggle">
                                         <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor"
                                             viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -1393,9 +1426,9 @@
                                             </div>
                                             <div class="mfp-mode-toggle">
                                                 <button type="button" class="mfp-mode-btn mfp-mode-active"
-                                                    id="sgpModeRange" onclick="sgpSetMode('range')">Range</button>
+                                                    id="sgpModeRange" data-jmd-click="sgpSetMode" data-jmd-arg="range">Range</button>
                                                 <button type="button" class="mfp-mode-btn" id="sgpModeExact"
-                                                    onclick="sgpSetMode('exact')">Exact</button>
+                                                    data-jmd-click="sgpSetMode" data-jmd-arg="exact">Exact</button>
                                             </div>
                                             <p class="mfp-mode-hint" id="sgpModeHint">Select <strong>From</strong>
                                                 &amp; <strong>To</strong> year — all years &amp; months in between will
@@ -1417,7 +1450,7 @@
                                             </div>
                                         </div>
                                         <div class="mfp-footer">
-                                            <button class="mfp-btn-apply" type="button" onclick="sgpApply()">
+                                            <button class="mfp-btn-apply" type="button" data-jmd-click="sgpApply">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                                                     viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round"
@@ -1426,12 +1459,12 @@
                                                 Apply Filter
                                             </button>
                                             <button class="mfp-btn-reset" type="button"
-                                                onclick="sgpReset()">Reset</button>
+                                                data-jmd-click="sgpReset">Reset</button>
                                         </div>
                                     </div>
                                 </div>
-                                <svg id="sectorSpinner" class="w-5 h-5 text-blue-400 animate-spin flex-shrink-0"
-                                    fill="none" viewBox="0 0 24 24" style="display:none">
+                                <svg id="sectorSpinner" class="w-5 h-5 text-blue-400 animate-spin flex-shrink-0 lmi-jmd-hidden"
+                                    fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10"
                                         stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
@@ -1449,21 +1482,15 @@
                                     </svg>
                                 </button>
 
-                                <div id="sector-filter-scroll" class="flex gap-2 overflow-x-auto flex-1"
-                                    style="scrollbar-width:none; -webkit-overflow-scrolling:touch;">
-                                    <style>
-                                        #sector-filter-scroll::-webkit-scrollbar {
-                                            display: none;
-                                        }
-                                    </style>
+                                <div id="sector-filter-scroll" class="flex gap-2 overflow-x-auto flex-1">
 
-                                    <button onclick="filterSkills('All')"
+                                    <button data-jmd-click="filterSkills"
                                         class="sector-tab flex-shrink-0 px-5 py-2 text-xs font-bold rounded-xl transition-all whitespace-nowrap bg-gray-900 text-white shadow-sm"
                                         data-sector="All">
                                         All Sectors
                                     </button>
                                     @foreach ($sectors as $sector)
-                                        <button onclick="filterSkills('{{ addslashes($sector) }}')"
+                                        <button data-jmd-click="filterSkills"
                                             class="sector-tab flex-shrink-0 px-5 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-500 bg-white hover:border-gray-900 hover:text-gray-900 transition-all whitespace-nowrap"
                                             data-sector="{{ $sector }}">
                                             {{ $sector }}
@@ -1548,65 +1575,8 @@
 
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="{
-                        openItem: null,
-                        currentPage: 1,
-                        itemsPerPage: 10,
-                        matrixFilterActive: false,
-                        matrixShowAll: false,
-                        tableData: [],
-                        init() {
-                            // window.matrixResultsData is set by the JS file inside DOMContentLoaded,
-                            // which may run AFTER Alpine boots. Seed directly from the raw Blade data
-                            // so the table is never empty on first render.
-                            const raw = (window._jobMarketData?.matrixResults || []);
-                            this.tableData = raw.map(r => ({
-                                ...r,
-                                salary_range: r.salary_range ?? ''
-                            }));
-                        },
-                        get sortedData() {
-                            const impactOrder = { 'High': 1, 'Medium': 2, 'Low': 3 };
-                            return (this.tableData || []).slice().sort((a, b) => {
-                                const impactA = impactOrder[a.impact] || 2; // Default to Medium if no impact
-                                const impactB = impactOrder[b.impact] || 2;
-                                return impactA - impactB;
-                            });
-                        },
-                        get totalPages() {
-                            if (this.matrixShowAll) return 1;
-                            return Math.ceil((this.sortedData?.length || 0) / this.itemsPerPage);
-                        },
-                        get paginatedData() {
-                            if (this.matrixShowAll) return this.sortedData;
-                            const start = (this.currentPage - 1) * this.itemsPerPage;
-                            const end = start + this.itemsPerPage;
-                            return this.sortedData.slice(start, end);
-                        },
-                        nextPage() {
-                            if (this.currentPage < this.totalPages) {
-                                this.currentPage++;
-                                this.openItem = null;
-                            }
-                        },
-                        prevPage() {
-                            if (this.currentPage > 1) {
-                                this.currentPage--;
-                                this.openItem = null;
-                            }
-                        },
-                        goToPage(page) {
-                            this.currentPage = page;
-                            this.openItem = null;
-                        }
-                    }"
-                        @matrix-filter-update="
-    tableData          = $event.detail.tableData;
-    matrixFilterActive = $event.detail.filterActive;
-    matrixShowAll      = $event.detail.showAll;
-    currentPage        = 1;
-    openItem           = null;
-">
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="jmdMatrixTable"
+                        @matrix-filter-update="onMatrixFilterUpdate($event)">
                         <div
                             class="p-4 sm:p-6 border-b flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-gradient-to-r from-gray-50 to-white overflow-visible rounded-t-2xl">
                             <h3 class="font-bold text-gray-900 flex items-center gap-3 text-lg">
@@ -1619,7 +1589,7 @@
                             </h3>
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="relative" id="matrixFilterWrapper">
-                                    <button id="matrixFilterTrigger" type="button" onclick="mfpToggle()">
+                                    <button id="matrixFilterTrigger" type="button" data-jmd-click="mfpToggle">
                                         <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor"
                                             viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -1637,9 +1607,9 @@
                                             </div>
                                             <div class="mfp-mode-toggle">
                                                 <button type="button" class="mfp-mode-btn mfp-mode-active"
-                                                    id="mfpModeRange" onclick="mfpSetMode('range')">Range</button>
+                                                    id="mfpModeRange" data-jmd-click="mfpSetMode" data-jmd-arg="range">Range</button>
                                                 <button type="button" class="mfp-mode-btn" id="mfpModeExact"
-                                                    onclick="mfpSetMode('exact')">Exact</button>
+                                                    data-jmd-click="mfpSetMode" data-jmd-arg="exact">Exact</button>
                                             </div>
                                             <p class="mfp-mode-hint" id="mfpModeHint">Select <strong>From</strong>
                                                 &amp; <strong>To</strong> year — all years &amp; months in between will
@@ -1661,7 +1631,7 @@
                                             </div>
                                         </div>
                                         <div class="mfp-footer">
-                                            <button class="mfp-btn-apply" type="button" onclick="mfpApply()">
+                                            <button class="mfp-btn-apply" type="button" data-jmd-click="mfpApply">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                                                     viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round"
@@ -1670,12 +1640,12 @@
                                                 Apply Filter
                                             </button>
                                             <button class="mfp-btn-reset" type="button"
-                                                onclick="mfpReset()">Reset</button>
+                                                data-jmd-click="mfpReset">Reset</button>
                                         </div>
                                     </div>
                                 </div>
-                                <svg id="matrixSpinner" class="w-5 h-5 text-blue-400 animate-spin flex-shrink-0"
-                                    fill="none" viewBox="0 0 24 24" style="display:none">
+                                <svg id="matrixSpinner" class="w-5 h-5 text-blue-400 animate-spin flex-shrink-0 lmi-jmd-hidden"
+                                    fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10"
                                         stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
@@ -1722,7 +1692,7 @@
                                                         x-text="(result.salary_range && result.salary_range !== 'Not specified') ? result.salary_range : '—'">
                                                     </p>
                                                 </div>
-                                                <div style="grid-column: 1 / -1;">
+                                                <div class="lmi-jmd-col-full">
                                                     <p class="matrix-card-field-label">Missing Skills</p>
                                                     <p class="matrix-card-field-value">
                                                         <template
@@ -1868,8 +1838,7 @@
 
                                                                 <div
                                                                     class="col-span-3 flex items-center justify-center">
-                                                                    <div class="flex flex-col gap-1"
-                                                                        style="min-width: 140px;">
+                                                                    <div class="flex flex-col gap-1 lmi-jmd-min-w-140">
 
                                                                         <div class="flex items-center gap-2"
                                                                             x-show="result.has_technical_checkbox">
@@ -1991,7 +1960,7 @@
                                                                 x-transition:leave-start="opacity-100 translate-y-0"
                                                                 x-transition:leave-end="opacity-0 -translate-y-4"
                                                                 class="border-t border-gray-200 bg-gray-50"
-                                                                style="display: none;">
+                                                                x-cloak>
 
                                                                 <div class="px-8 py-8">
                                                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -2086,9 +2055,9 @@
                                                                                     <div
                                                                                         class="text-lg font-bold text-gray-900">
                                                                                         ₱<span
-                                                                                            x-text="Number(result.salary_min).toLocaleString()"></span>
+                                                                                            x-text="formatNumber(result.salary_min)"></span>
                                                                                         - ₱<span
-                                                                                            x-text="Number(result.salary_max).toLocaleString()"></span>
+                                                                                            x-text="formatNumber(result.salary_max)"></span>
                                                                                     </div>
                                                                                     <div
                                                                                         class="text-xs text-gray-500 mt-1">
@@ -2104,9 +2073,9 @@
                                                 </div>
                                             </div>
 
-                                        </div><!-- end min-w -->
-                                    </div><!-- end overflow-x-auto -->
-                                </div><!-- end matrix-table-view -->
+                                        </div>{{-- end min-w --}}
+                                    </div>{{-- end overflow-x-auto --}}
+                                </div>{{-- end matrix-table-view --}}
 
                                 {{-- ── SHARED PAGINATION (works for both cards and table) ── --}}
                                 <div
@@ -2117,10 +2086,10 @@
                                             x-text="matrixShowAll ? 1 : (currentPage - 1) * itemsPerPage + 1"></span>
                                         <span>to</span>
                                         <span class="font-bold text-gray-900"
-                                            x-text="matrixShowAll ? (sortedData?.length || 0) : Math.min(currentPage * itemsPerPage, (sortedData?.length || 0))"></span>
+                                            x-text="showingTo()"></span>
                                         <span>of</span>
                                         <span class="font-bold text-gray-900"
-                                            x-text="(sortedData?.length || 0)"></span>
+                                            x-text="totalResults()"></span>
                                         <span>results</span>
                                         <span id="matrixFilterBadge"
                                             class="ml-2 hidden px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-700 rounded-full">
@@ -2154,7 +2123,7 @@
                                 </div>
                             </div>
 
-                    </div><!-- end overflow-hidden rounded-b-2xl -->
+                    </div>{{-- end overflow-hidden rounded-b-2xl --}}
                 @else
                     <div class="p-12 text-center bg-white">
                         <div class="text-6xl mb-4 opacity-20">📊</div>
@@ -2318,7 +2287,7 @@
 
                                                         <div class="inline-flex bg-gray-100 rounded-lg p-1 mb-3">
                                                             <button type="button" id="toggle-mobile"
-                                                                onclick="switchContactType('mobile')"
+                                                                data-jmd-click="switchContactType" data-jmd-arg="mobile"
                                                                 class="contact-type-btn flex items-center gap-1.5 px-4 py-1.5 rounded-md text-sm font-semibold bg-white text-teal-700 shadow-sm border border-gray-200 transition-all duration-200">
                                                                 <svg class="w-4 h-4" fill="none"
                                                                     stroke="currentColor" viewBox="0 0 24 24">
@@ -2329,7 +2298,7 @@
                                                                 Mobile
                                                             </button>
                                                             <button type="button" id="toggle-telephone"
-                                                                onclick="switchContactType('telephone')"
+                                                                data-jmd-click="switchContactType" data-jmd-arg="telephone"
                                                                 class="contact-type-btn flex items-center gap-1.5 px-4 py-1.5 rounded-md text-sm font-semibold text-gray-500 transition-all duration-200">
                                                                 <svg class="w-4 h-4" fill="none"
                                                                     stroke="currentColor" viewBox="0 0 24 24">
@@ -2370,7 +2339,7 @@
                                                                 <input type="tel" id="mobile-input"
                                                                     placeholder="912 345 6789" required
                                                                     inputmode="numeric"
-                                                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                                                    data-jmd-digits-only
                                                                     class="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent focus:bg-white transition-all" />
                                                             </div>
                                                         </div>
@@ -2537,7 +2506,7 @@
                                             </button>
                                         </div>
                                     </div>
-                                    <div class="lmi-step" data-step="1" style="display:none;">
+                                    <div class="lmi-step lmi-jmd-hidden" data-step="1">
 
                                         <div
                                             class="bg-teal-50 border border-teal-200 rounded-lg p-6 mt-10 overflow-hidden">
@@ -2896,7 +2865,7 @@
                                             </button>
                                         </div>
                                     </div>
-                                    <div class="lmi-step" data-step="2" style="display:none;">
+                                    <div class="lmi-step lmi-jmd-hidden" data-step="2">
 
                                         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mt-10">
                                             <div class="flex items-center gap-3 mb-3">
@@ -3078,7 +3047,7 @@
                                             </button>
                                         </div>
                                     </div>
-                                    <div class="lmi-step" data-step="3" style="display:none;">
+                                    <div class="lmi-step lmi-jmd-hidden" data-step="3">
 
                                         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mt-8">
                                             <div class="flex items-center gap-3 mb-3">
@@ -3165,8 +3134,7 @@
                                                     </label>
                                                     <textarea name="specific_inputs" rows="4"
                                                         placeholder="Please share any additional insights or suggestions..."
-                                                        class="w-full px-3 py-2.5 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"
-                                                        style="max-height:180px; overflow-y:auto;"></textarea>
+                                                        class="w-full px-3 py-2.5 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"></textarea>
                                                 </div>
                                             </div>
                                         </div>
@@ -3200,8 +3168,7 @@
                     </div>
                 </div>
 
-                <div id="confirmation-modal" class="fixed inset-0 flex items-center justify-center px-4 hidden"
-                    style="z-index: 9999;">
+                <div id="confirmation-modal" class="fixed inset-0 flex items-center justify-center px-4 hidden lmi-jmd-z-top">
                     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md relative p-6 z-10">
                         <div class="text-center">
@@ -3234,8 +3201,7 @@
                 </div>
             </div>
 
-            <div id="success-modal" class="fixed inset-0 flex items-center justify-center px-4 hidden"
-                style="z-index: 9999;">
+            <div id="success-modal" class="fixed inset-0 flex items-center justify-center px-4 hidden lmi-jmd-z-top">
                 <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
                 <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md relative p-6 z-10">
 
@@ -3266,16 +3232,16 @@
 
     {{-- ─── Blade → JS Data Bridge ────────────────────────────────────────────── --}}
     {{-- PHP values that cannot live in .js files are passed here.               --}}
-    <script>
-        window._jobMarketData = {
-            comparisonData: @json($comparison_data ?? []),
-            selectedYear: {{ $selected_year ?? 'null' }},
-            matrixResults: @json($matrix_results),
-            archiveOptions: @json($archive_options ?? []),
-            matrixDateOptions: @json($matrix_date_options ?? []),
-            matrixSelectedYear: {{ $matrix_selected_year ?? 'null' }},
-        };
-    </script>
+    {{-- JSON data block (not executed, so the CSP allows it); the page JS reads it --}}
+    {{-- into window._jobMarketData. Years are sent as numbers, as before.          --}}
+    <script type="application/json" id="jobMarketData">{!! json_encode([
+        'comparisonData' => $comparison_data ?? [],
+        'selectedYear' => is_numeric($selected_year ?? null) ? $selected_year + 0 : null,
+        'matrixResults' => $matrix_results,
+        'archiveOptions' => $archive_options ?? [],
+        'matrixDateOptions' => $matrix_date_options ?? [],
+        'matrixSelectedYear' => is_numeric($matrix_selected_year ?? null) ? $matrix_selected_year + 0 : null,
+    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
     @vite('resources/js/public/job-market-demands.js')
 
 </html>

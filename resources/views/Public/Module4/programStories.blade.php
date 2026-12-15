@@ -7,12 +7,9 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
     @vite('resources/css/app.css')
     @vite('resources/js/public/program-stories.js')
-    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
-    <script defer src="https://unpkg.com/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <title>Programs and Stories</title>
 
-    <style>
+    <style nonce="{{ \App\Support\Csp::nonce() }}">
         html {
             scroll-behavior: smooth;
         }
@@ -260,6 +257,67 @@
         }
 
         /* CTA section buttons removed */
+
+        /* ── Program colours ──
+           Each program's palette is set as CSS variables (--lmi-ps-50 … --lmi-ps-600)
+           on its accordion root by Alpine (:style object), the classes below use them. */
+        .lmi-ps-acc-btn:hover {
+            background-color: var(--lmi-ps-50);
+        }
+
+        .lmi-ps-body-bg {
+            background: linear-gradient(to bottom right, #f8fafc, var(--lmi-ps-50a));
+        }
+
+        .lmi-ps-desc-box {
+            background: var(--lmi-ps-50);
+            border-color: var(--lmi-ps-200);
+        }
+
+        .lmi-ps-bg600 {
+            background: var(--lmi-ps-600);
+        }
+
+        .lmi-ps-c200 {
+            color: var(--lmi-ps-200);
+        }
+
+        .lmi-ps-c500 {
+            color: var(--lmi-ps-500);
+        }
+
+        .lmi-ps-c600 {
+            color: var(--lmi-ps-600);
+        }
+
+        .lmi-ps-white {
+            color: white !important;
+        }
+
+        .lmi-ps-bc100 {
+            border-color: var(--lmi-ps-100);
+        }
+
+        .lmi-ps-bc200 {
+            border-color: var(--lmi-ps-200);
+        }
+
+        .lmi-ps-nav-btn {
+            border-color: var(--lmi-ps-200);
+            color: var(--lmi-ps-600);
+        }
+
+        .lmi-ps-nav-btn:hover:not(:disabled) {
+            background: var(--lmi-ps-600);
+            color: white;
+            border-color: var(--lmi-ps-600);
+        }
+
+        .lmi-ps-testimonials-scroll {
+            height: 830px;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
     </style>
 </head>
 
@@ -267,7 +325,7 @@
     <div x-data="{ activeProgram: null }">
         @include('partials.navbar')
 
-           <!-- ===== CAROUSEL ===== -->
+           {{-- ===== CAROUSEL ===== --}}
         @php
             // Only allow http/https URLs to prevent javascript: open-redirect attacks
             $sanitizeUrl = fn($url) => preg_match('/^https?:\/\//i', $url ?? '') ? $url : '#';
@@ -286,7 +344,7 @@
                 )
                 ->toJson();
         @endphp
-        <div class="relative w-full h-screen overflow-hidden" x-data="publicCarousel({{ $carouselSlidesJson }})" x-init="startAutoplay()"
+        <div class="relative w-full h-screen overflow-hidden" x-data="publicCarousel" data-slides="{{ $carouselSlidesJson }}" x-init="startAutoplay()"
             @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
 
             <template x-for="(slide, index) in slides" :key="index">
@@ -330,7 +388,7 @@
                     </div>
                     <a href="#programs-section"
                         class="absolute bottom-6 sm:bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce cursor-pointer z-20"
-                        @click.prevent="document.getElementById('programs-section').scrollIntoView({ behavior: 'smooth' })">
+                        @click.prevent="scrollToPrograms()">
                         <div class="flex flex-col items-center">
                             <svg class="w-6 h-6 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
@@ -367,9 +425,9 @@
                 </template>
             </div>
         </div>
-        <!-- ===== END CAROUSEL ===== -->
+        {{-- ===== END CAROUSEL ===== --}}
 
-        <!-- ===== PROGRAMS SECTION ===== -->
+        {{-- ===== PROGRAMS SECTION ===== --}}
         <div id="programs-section" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
 
             <div
@@ -550,23 +608,23 @@
                         $c = $colorMap[$snapColor] ?? $colorMap['blue'];
                     @endphp
 
-                    <div x-data="{ open: false }">
+                    {{-- Program palette as CSS variables, used by the lmi-ps-* classes --}}
+                    <div x-data="{ open: false }"
+                        :style="{ '--lmi-ps-50': '{{ $c['50'] }}', '--lmi-ps-50a': '{{ $c['50'] }}33', '--lmi-ps-100': '{{ $c['100'] }}', '--lmi-ps-200': '{{ $c['200'] }}', '--lmi-ps-500': '{{ $c['500'] }}', '--lmi-ps-600': '{{ $c['600'] }}' }">
 
                         {{-- ACCORDION HEADER --}}
                         <button @click="open = !open"
-                            class="w-full px-4 sm:px-6 md:px-10 py-4 sm:py-6 flex items-center justify-between transition-colors duration-200 group text-left"
-                            onmouseover="this.style.backgroundColor='{{ $c['50'] }}'"
-                            onmouseout="this.style.backgroundColor=''">
+                            class="w-full px-4 sm:px-6 md:px-10 py-4 sm:py-6 flex items-center justify-between transition-colors duration-200 group text-left lmi-ps-acc-btn">
                             <div class="flex items-center gap-3 sm:gap-5">
                                 <div class="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl flex-shrink-0 flex items-center justify-center shadow-md transition-all duration-300 border-2"
-                                    :style="open ? 'background:white; border-color:{{ $c['400'] }}' :
-                                        'background:{{ $c['50'] }}; border-color:transparent'">
+                                    :style="open ? { background: 'white', borderColor: '{{ $c['400'] }}' } :
+                                        { background: '{{ $c['50'] }}', borderColor: 'transparent' }">
                                     <img src="{{ asset($snapLogoPath) }}" alt="{{ $snapName }} Logo"
                                         class="w-8 h-8 sm:w-10 sm:h-10 md:w-14 md:h-14 object-contain">
                                 </div>
                                 <div>
                                     <h3 class="text-base sm:text-xl md:text-2xl font-bold text-slate-900 transition-colors"
-                                        :style="open ? 'color:{{ $c['600'] }}' : ''">
+                                        :style="open ? { color: '{{ $c['600'] }}' } : {}">
                                         {{ $snapName }}
                                     </h3>
                                     <p class="text-xs sm:text-sm md:text-base text-slate-500 mt-0.5 sm:mt-1">
@@ -575,12 +633,12 @@
                             </div>
                                 <div class="flex items-center gap-3 flex-shrink-0 ml-4">
                                 <span class="text-xs md:text-sm font-semibold hidden xs:hidden sm:block"
-                                    :style="open ? 'color:{{ $c['600'] }}' : 'color:#94a3b8'">
+                                    :style="open ? { color: '{{ $c['600'] }}' } : { color: '#94a3b8' }">
                                     <span x-show="!open">Click to expand</span>
                                     <span x-show="open" x-cloak>Click to collapse</span>
                                 </span>
                                 <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors duration-200"
-                                    :style="open ? 'background:{{ $c['600'] }}' : 'background:#f1f5f9'">
+                                    :style="open ? { background: '{{ $c['600'] }}' } : { background: '#f1f5f9' }">
                                     <svg class="w-5 h-5 transition-transform duration-300 chevron-icon"
                                         :class="open ? 'open text-white' : 'text-slate-500'" fill="none"
                                         stroke="currentColor" viewBox="0 0 24 24">
@@ -593,27 +651,24 @@
 
                         {{-- ACCORDION BODY --}}
                         <div x-show="open" x-collapse x-cloak>
-                            <div class="border-t border-slate-200 p-4 sm:p-6 md:p-8 lg:p-10"
-                                style="background: linear-gradient(to bottom right, #f8fafc, {{ $c['50'] }}33)">
+                            <div class="border-t border-slate-200 p-4 sm:p-6 md:p-8 lg:p-10 lmi-ps-body-bg">
                                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
 
                                     {{-- LEFT COLUMN --}}
                                     <div class="lg:col-span-2 space-y-6">
 
                                         {{-- Program Description --}}
-                                        <div class="rounded-xl p-6 border"
-                                            style="background:{{ $c['50'] }}; border-color:{{ $c['200'] }}">
+                                        <div class="rounded-xl p-6 border lmi-ps-desc-box">
                                             <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2 text-lg">
-                                                <svg class="w-5 h-5 flex-shrink-0" fill="none"
-                                                    stroke="currentColor" viewBox="0 0 24 24"
-                                                    style="color:{{ $c['600'] }}">
+                                                <svg class="w-5 h-5 flex-shrink-0 lmi-ps-c600" fill="none"
+                                                    stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round"
                                                         stroke-width="2"
                                                         d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                 </svg>
                                                 Program Details
                                             </h4>
-                                            <div class="text-slate-700 leading-relaxed prose prose-sm max-w-none">
+                                            <div class="text-slate-700 leading-relaxed prose prose-sm max-w-none" data-lmi-rich>
                                                 @safehtml($snapDescription)</div>
                                         </div>
 
@@ -623,9 +678,8 @@
                                             @foreach ($groupedQuals as $type => $items)
                                                 <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
                                                     <h4 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                                        <svg class="w-5 h-5 flex-shrink-0" fill="none"
-                                                            stroke="currentColor" viewBox="0 0 24 24"
-                                                            style="color:{{ $c['600'] }}">
+                                                        <svg class="w-5 h-5 flex-shrink-0 lmi-ps-c600" fill="none"
+                                                            stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round"
                                                                 stroke-width="2"
                                                                 d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -635,8 +689,7 @@
                                                     <ul class="space-y-3 text-slate-700 text-sm">
                                                         @foreach ($items as $q)
                                                             <li class="flex items-start gap-2">
-                                                                <span class="font-bold mt-0.5"
-                                                                    style="color:{{ $c['500'] }}">•</span>
+                                                                <span class="font-bold mt-0.5 lmi-ps-c500">•</span>
                                                                 <span>{{ html_entity_decode(strip_tags($q->content), ENT_QUOTES | ENT_HTML5, 'UTF-8') }}</span>
                                                             </li>
                                                         @endforeach
@@ -646,8 +699,7 @@
                                         </div>
 
                                         {{-- How to Apply --}}
-                                        <div class="text-white rounded-xl p-6"
-                                            style="background:{{ $c['600'] }}">
+                                        <div class="text-white rounded-xl p-6 lmi-ps-bg600">
                                             <h4 class="font-bold mb-4 flex items-center gap-2 text-lg">
                                                 <svg class="w-5 h-5 flex-shrink-0" fill="none"
                                                     stroke="currentColor" viewBox="0 0 24 24">
@@ -660,8 +712,7 @@
                                             <ol class="space-y-3 text-sm">
                                                 @foreach ($snapHowToApply as $step)
                                                     <li class="flex items-start gap-3">
-                                                        <span class="font-bold flex-shrink-0"
-                                                            style="color:{{ $c['200'] }}">{{ $loop->iteration }}.</span>
+                                                        <span class="font-bold flex-shrink-0 lmi-ps-c200">{{ $loop->iteration }}.</span>
                                                         <span>
                                                             {!! preg_replace_callback(
                                                                 '/(https?:\/\/[^\s]+|[a-zA-Z0-9\-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?(?<![.,]))/',
@@ -673,7 +724,7 @@
                                                                     }
                                                                     return '<a href="' .
                                                                         htmlspecialchars($href, ENT_QUOTES, 'UTF-8') .
-                                                                        '" target="_blank" class="underline font-semibold hover:opacity-80 transition" style="color:white;">' .
+                                                                        '" target="_blank" class="underline font-semibold hover:opacity-80 transition lmi-ps-white">' .
                                                                         e($url) .
                                                                         '</a>';
                                                                 },
@@ -684,8 +735,7 @@
                                                             @if (!empty($step->link) && preg_match('/^https?:\/\//i', $step->link))
                                                                 <a href="{{ $step->link }}" target="_blank"
                                                                     rel="noopener"
-                                                                    class="inline-flex items-center gap-1 underline font-semibold hover:opacity-80 transition ml-1"
-                                                                    style="color:white;">
+                                                                    class="inline-flex items-center gap-1 underline font-semibold hover:opacity-80 transition ml-1 lmi-ps-white">
                                                                     <svg class="w-3 h-3 flex-shrink-0" fill="none"
                                                                         stroke="currentColor" viewBox="0 0 24 24">
                                                                         <path stroke-linecap="round"
@@ -703,12 +753,11 @@
 
                                         {{-- ══ SUCCESS STORIES CAROUSEL ══ --}}
                                         @php $programCarouselId = 'stories-carousel-' . ($program->id ?? ('prog-' . $loop->index)); @endphp
-                                        <div x-data="storiesCarousel('{{ $programCarouselId }}', '{{ $c['600'] }}')" x-init="init()"
+                                        <div x-data="storiesCarousel" data-carousel-id="{{ $programCarouselId }}" data-accent="{{ $c['600'] }}" x-init="init()"
                                             id="{{ $programCarouselId }}-wrapper">
                                             <div class="flex items-center mb-3">
                                                 <div class="flex items-center gap-3">
-                                                    <div class="w-1 h-6 rounded-full flex-shrink-0"
-                                                        style="background:{{ $c['600'] }}"></div>
+                                                    <div class="w-1 h-6 rounded-full flex-shrink-0 lmi-ps-bg600"></div>
                                                     <h4 class="font-bold text-slate-800">{{ $snapName }} Success
                                                         Stories</h4>
                                                 </div>
@@ -716,10 +765,7 @@
                                             <div class="stories-carousel-wrapper">
                                                 <div class="story-nav-floating left">
                                                     <button @click="prev()" :disabled="currentPage === 0"
-                                                        class="story-nav-btn shadow-md"
-                                                        style="border-color:{{ $c['200'] }}; color:{{ $c['600'] }}"
-                                                        onmouseover="if(!this.disabled){this.style.background='{{ $c['600'] }}';this.style.color='white';this.style.borderColor='{{ $c['600'] }}'}"
-                                                        onmouseout="if(!this.disabled){this.style.background='white';this.style.color='{{ $c['600'] }}';this.style.borderColor='{{ $c['200'] }}'}">
+                                                        class="story-nav-btn shadow-md lmi-ps-nav-btn">
                                                         <svg width="12" height="12" fill="none"
                                                             stroke="currentColor" stroke-width="2.5"
                                                             viewBox="0 0 24 24">
@@ -737,16 +783,14 @@
                                                                     <img src="{{ asset($story->image_path) }}"
                                                                         alt="{{ $story->title }}" loading="lazy">
                                                                     <span
-                                                                        class="absolute bottom-1.5 right-1.5 text-white text-xs font-bold px-1.5 py-0.5 rounded-full"
-                                                                        style="background:{{ $c['600'] }}">
+                                                                        class="absolute bottom-1.5 right-1.5 text-white text-xs font-bold px-1.5 py-0.5 rounded-full lmi-ps-bg600">
                                                                         {{ $snapAcronym ?? $snapName }}
                                                                     </span>
                                                                 </div>
                                                                 <div class="story-card-body">
                                                                     <p class="story-card-title">{{ $story->title }}
                                                                     </p>
-                                                                    <span class="story-card-link"
-                                                                        style="color:{{ $c['600'] }}">Read
+                                                                    <span class="story-card-link lmi-ps-c600">Read
                                                                         →</span>
                                                                 </div>
                                                             </a>
@@ -755,10 +799,7 @@
                                                 </div>
                                                 <div class="story-nav-floating right">
                                                     <button @click="next()" :disabled="currentPage >= totalPages - 1"
-                                                        class="story-nav-btn shadow-md"
-                                                        style="border-color:{{ $c['200'] }}; color:{{ $c['600'] }}"
-                                                        onmouseover="if(!this.disabled){this.style.background='{{ $c['600'] }}';this.style.color='white';this.style.borderColor='{{ $c['600'] }}'}"
-                                                        onmouseout="if(!this.disabled){this.style.background='white';this.style.color='{{ $c['600'] }}';this.style.borderColor='{{ $c['200'] }}'}">
+                                                        class="story-nav-btn shadow-md lmi-ps-nav-btn">
                                                         <svg width="12" height="12" fill="none"
                                                             stroke="currentColor" stroke-width="2.5"
                                                             viewBox="0 0 24 24">
@@ -770,16 +811,16 @@
                                             <div class="flex items-center justify-center gap-3 mt-3">
                                                 <span class="text-xs font-semibold text-slate-400">
                                                     Page <strong x-text="currentPage + 1"
-                                                        style="color:{{ $c['600'] }}"></strong>
+                                                        class="lmi-ps-c600"></strong>
                                                     of <strong x-text="totalPages"
-                                                        style="color:{{ $c['600'] }}"></strong>
+                                                        class="lmi-ps-c600"></strong>
                                                 </span>
                                                 <div class="flex items-center gap-1.5">
-                                                    <template x-for="(_, i) in Array.from({length: totalPages})"
+                                                    <template x-for="(_, i) in dots()"
                                                         :key="i">
                                                         <button @click="goTo(i)" class="story-dot"
                                                             :class="i === currentPage ? 'active' : ''"
-                                                            :style="i === currentPage ? '--dot-color:{{ $c['600'] }}' : ''"></button>
+                                                            :style="i === currentPage ? { '--dot-color': '{{ $c['600'] }}' } : {}"></button>
                                                     </template>
                                                 </div>
                                             </div>
@@ -791,22 +832,12 @@
 
                                     {{-- RIGHT COLUMN: Testimonials --}}
                                     @if ($snapTestimonials->isNotEmpty())
-                                        <div class="lg:col-span-1 order-last lg:order-none" x-data="{
-                                            page: 1,
-                                            perPage: 10,
-                                            all: {{ $snapTestimonialsJson }},
-                                            get totalPages() { return Math.max(1, Math.ceil(this.all.length / this.perPage)); },
-                                            get start() { return (this.page - 1) * this.perPage; },
-                                            get end() { return this.page * this.perPage; },
-                                            isVisible(i) { return i >= this.start && i < this.end; },
-                                            prev() { if (this.page > 1) this.page--; },
-                                            next() { if (this.page < this.totalPages) this.page++; },
-                                        }">
+                                        <div class="lg:col-span-1 order-last lg:order-none" x-data="programTestimonials"
+                                            data-testimonials="{{ $snapTestimonialsJson }}">
 
                                             {{-- Header --}}
                                             <div class="flex items-center gap-2 mb-4">
-                                                <div class="w-1 h-6 rounded-full flex-shrink-0"
-                                                    style="background:{{ $c['600'] }}"></div>
+                                                <div class="w-1 h-6 rounded-full flex-shrink-0 lmi-ps-bg600"></div>
                                                 <h4 class="font-bold text-slate-800">
                                                     Testimonials
                                                     <span
@@ -815,16 +846,13 @@
                                             </div>
 
                                             {{-- Testimonial Cards --}}
-                                            <div class="testimonials-scroll space-y-3 overflow-y-auto pr-1"
-                                                style="height: 830px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;"
+                                            <div class="testimonials-scroll space-y-3 overflow-y-auto pr-1 lmi-ps-testimonials-scroll"
                                                 x-ref="testimonialsScroll">
                                                 <template x-for="(t, i) in all" :key="i">
                                                     <div x-show="isVisible(i)"
-                                                        class="bg-white rounded-xl p-5 shadow-sm border-2"
-                                                        style="border-color:{{ $c['200'] }}">
+                                                        class="bg-white rounded-xl p-5 shadow-sm border-2 lmi-ps-bc200">
                                                         <div class="flex items-center gap-2 mb-3">
-                                                            <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                                                                style="background:{{ $c['600'] }}">
+                                                            <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 lmi-ps-bg600">
                                                                 <svg class="w-4 h-4 text-white" fill="currentColor"
                                                                     viewBox="0 0 24 24">
                                                                     <path
@@ -838,8 +866,7 @@
                                                             <p class="text-slate-600 leading-relaxed italic text-sm"
                                                                 x-text="'&quot;' + t.quote + '&quot;'"></p>
                                                         </blockquote>
-                                                        <div class="pt-3 border-t"
-                                                            style="border-color:{{ $c['100'] }}">
+                                                        <div class="pt-3 border-t lmi-ps-bc100">
                                                             <p class="font-bold text-slate-900 text-sm"
                                                                 x-text="t.author_name"></p>
                                                             <p class="text-xs text-slate-500" x-text="t.author_role">
@@ -863,9 +890,9 @@
                                                 </button>
                                                 <span class="text-xs text-slate-400">
                                                     Page <strong x-text="page"
-                                                        style="color:{{ $c['600'] }}"></strong>
+                                                        class="lmi-ps-c600"></strong>
                                                     of <strong x-text="totalPages"
-                                                        style="color:{{ $c['600'] }}"></strong>
+                                                        class="lmi-ps-c600"></strong>
                                                 </span>
                                                 <button @click="next()" :disabled="page === totalPages"
                                                     class="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border transition disabled:opacity-30 disabled:cursor-default bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
@@ -892,7 +919,7 @@
 
             </div>
         </div>
-        <!-- ===== END PROGRAMS SECTION ===== -->
+        {{-- ===== END PROGRAMS SECTION ===== --}}
 
         <div class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 py-12 sm:py-20 mt-8 sm:mt-16">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 text-center">

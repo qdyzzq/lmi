@@ -20,8 +20,11 @@
     },
     "dependencies": {
         "@alpinejs/collapse": "^3.15.8",
+        "@alpinejs/csp": "^3.17.6",
         "alpinejs": "^3.15.8",
         "chart.js": "^4.5.1",
-        "chartjs-plugin-datalabels": "^2.2.0"
+        "chartjs-plugin-datalabels": "^2.2.0",
+        "fuse.js": "^7.0.0",
+        "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
     }
 }

@@ -7,10 +7,8 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
     @vite('resources/css/app.css')
     @vite('resources/js/public/peso-directory.js')
-    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <title>PESO / JPO Directory</title>
-    <style>
+    <style nonce="{{ \App\Support\Csp::nonce() }}">
         html {
             scroll-behavior: smooth;
         }
@@ -179,6 +177,88 @@
                 text-align: left !important;
             }
         }
+
+        /* "View Directory" arrow in the How-to-Avail footer */
+        @keyframes howtoArrowBounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(4px);
+            }
+        }
+
+        /* ── Former inline styles (inline style="" is blocked by the CSP) ── */
+        .lmi-peso-hero-text {
+            margin-top: 20vh;
+        }
+
+        .lmi-peso-hero-title {
+            font-size: clamp(1.25rem, 3vw, 3.5rem);
+            text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);
+        }
+
+        .lmi-peso-hero-region {
+            color: #93c5fd;
+            font-size: clamp(0.9rem, 2.5vw, 2.25rem);
+            font-weight: 700;
+            text-shadow: 0 2px 12px rgba(0,0,0,1);
+        }
+
+        .lmi-peso-scroll-hint {
+            text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+        }
+
+        .lmi-peso-glow-amber {
+            background: radial-gradient(circle, #fbbf24 0%, transparent 70%);
+        }
+
+        .lmi-peso-glow-blue {
+            background: radial-gradient(circle, #93c5fd 0%, transparent 70%);
+        }
+
+        .lmi-peso-logo-halo {
+            background: radial-gradient(circle, #fbbf24 0%, #1d4ed8 60%, transparent 80%);
+            transform: scale(1.3);
+        }
+
+        .lmi-peso-logo-img {
+            filter: drop-shadow(0 0 12px rgba(251,191,36,0.35)) !important;
+        }
+
+        .lmi-peso-justify {
+            text-align: justify;
+        }
+
+        .lmi-peso-howto-label {
+            color: #bfdbfe;
+        }
+
+        .lmi-peso-arrow-bounce {
+            animation: howtoArrowBounce 1.4s ease-in-out infinite;
+        }
+
+        .lmi-peso-province-panel {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 0.75rem;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            max-height: min(260px, 45vh);
+            overflow-y: auto;
+        }
+
+        .lmi-peso-results-head {
+            background: #f0fdf4;
+            border: 1.5px solid #bbf7d0;
+        }
     </style>
 </head>
 
@@ -192,27 +272,24 @@
     @endphp
 
     @if (count($pesoCarouselImages) > 0)
-        <div id="peso-carousel-section" x-data="pesoPhotoCarousel({{ json_encode($pesoCarouselImages) }})" x-init="startAutoplay()" @mouseenter="stopAutoplay()"
+        <div id="peso-carousel-section" x-data="pesoPhotoCarousel" data-slides="{{ json_encode($pesoCarouselImages) }}" x-init="startAutoplay()" @mouseenter="stopAutoplay()"
             @mouseleave="startAutoplay()">
 
             {{-- Slides --}}
             <template x-for="(src, index) in slides" :key="index">
                 <div class="peso-carousel-slide"
-                    :style="current === index ?
-                        'opacity:1; z-index:1;' :
-                        'opacity:0; z-index:0;'">
+                    :style="slideStyle(index)">
                     <img :src="src" :alt="'PESO Slide ' + (index + 1)">
                 </div>
             </template>
 
             
             <div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-                <div class="text-center text-white px-4" style="margin-top: 20vh;">
-                    <h2 class="text-white font-black leading-tight tracking-tight"
-                        style="font-size: clamp(1.25rem, 3vw, 3.5rem); text-shadow: 0 2px 16px rgba(0,0,0,1), 0 0 40px rgba(0,0,0,0.7);">
+                <div class="text-center text-white px-4 lmi-peso-hero-text">
+                    <h2 class="text-white font-black leading-tight tracking-tight lmi-peso-hero-title">
                         Public Employment Service Office and Job Placement Offices
                     </h2>
-                    <p style="color:#93c5fd; font-size: clamp(0.9rem, 2.5vw, 2.25rem); font-weight:700; text-shadow: 0 2px 12px rgba(0,0,0,1);">
+                    <p class="lmi-peso-hero-region">
                         Davao Region
                     </p>
                 </div>
@@ -268,15 +345,14 @@
             {{-- Scroll down arrow --}}
             <a href="#peso-directory-content"
                 class="absolute bottom-6 sm:bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce cursor-pointer z-20"
-                @click.prevent="document.getElementById('peso-directory-content').scrollIntoView({ behavior: 'smooth' })">
+                @click.prevent="scrollToDirectory()">
                 <div class="flex flex-col items-center">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6 md:w-8 md:h-8 text-white drop-shadow-lg" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M19 14l-7 7m0 0l-7-7m7 7V3" />
                     </svg>
-                    <p class="text-white text-xs sm:text-sm mt-0.5 sm:mt-2 font-medium"
-                        style="text-shadow: 0 1px 6px rgba(0,0,0,0.8);">Scroll to explore</p>
+                    <p class="text-white text-xs sm:text-sm mt-0.5 sm:mt-2 font-medium lmi-peso-scroll-hint">Scroll to explore</p>
                 </div>
             </a>
 
@@ -322,26 +398,21 @@
             <div class="relative overflow-hidden px-4 sm:px-6 md:px-8 py-5 sm:py-7 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900">
                
                 <div class="absolute inset-0 overflow-hidden pointer-events-none">
-                    <div class="absolute -top-10 right-10 w-48 h-48 rounded-full opacity-10"
-                        style="background: radial-gradient(circle, #fbbf24 0%, transparent 70%);"></div>
-                    <div class="absolute -bottom-10 left-1/3 w-40 h-40 rounded-full opacity-10"
-                        style="background: radial-gradient(circle, #93c5fd 0%, transparent 70%);"></div>
+                    <div class="absolute -top-10 right-10 w-48 h-48 rounded-full opacity-10 lmi-peso-glow-amber"></div>
+                    <div class="absolute -bottom-10 left-1/3 w-40 h-40 rounded-full opacity-10 lmi-peso-glow-blue"></div>
                 </div>
                 <div class="relative flex flex-col sm:flex-row items-center sm:items-start gap-5 peso-hero-flex">
                     {{-- PESO Logo --}}
                     <div class="flex-shrink-0 flex items-center justify-center">
                         <div class="relative">
-                            <div class="absolute inset-0 rounded-full blur-xl opacity-40"
-                                style="background: radial-gradient(circle, #fbbf24 0%, #1d4ed8 60%, transparent 80%); transform: scale(1.3);">
+                            <div class="absolute inset-0 rounded-full blur-xl opacity-40 lmi-peso-logo-halo">
                             </div>
                             <img src="{{ asset('images/PESO.png') }}" alt="PESO Logo"
-                                class="relative w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl"
-                                style="filter: drop-shadow(0 0 12px rgba(251,191,36,0.35));">
+                                class="relative w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-2xl lmi-peso-logo-img">
                         </div>
                     </div>
                     <div>
-                        <div class="text-sm sm:text-base leading-relaxed peso-description-content"
-                            style="text-align: justify;">
+                        <div class="text-sm sm:text-base leading-relaxed peso-description-content lmi-peso-justify" data-lmi-rich>
                             @safehtml($pesoInfo['description'] ?? '')
                         </div>
                     </div>
@@ -351,7 +422,7 @@
             <div class="p-4 sm:p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
 
                 {{-- Objectives — compact --}}
-                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+                <div class="bg-blue-50 border border-blue-100 rounded-xl p-4" data-lmi-rich>
                     <div class="flex items-center gap-2 mb-2">
                         <div class="w-6 h-6 rounded-lg bg-slate-700 flex items-center justify-center flex-shrink-0">
                             <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor"
@@ -423,36 +494,21 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 016 0z" />
                     </svg>
-                    <div class="text-sm peso-howto-content">
-                        <strong style="color: #bfdbfe;">How to Avail:</strong>
+                    <div class="text-sm peso-howto-content" data-lmi-rich>
+                        <strong class="lmi-peso-howto-label">How to Avail:</strong>
                         @safehtml($pesoInfo['how_to_avail'] ?? '')
                     </div>
                 </div>
                 {{-- Scroll-to-directory indicator --}}
-                <button
-                    onclick="document.querySelector('.bg-white.rounded-2xl.shadow-2xl')?.scrollIntoView({behavior:'smooth'})"
+                <button data-peso-scroll-directory
                     class="w-full sm:w-auto flex-shrink-0 flex flex-row sm:flex-col items-center justify-center gap-2 sm:gap-1 group cursor-pointer bg-white/10 hover:bg-white/20 border border-white/25 rounded-xl px-4 py-2.5 transition-all duration-200">
                     <span class="text-white/80 text-xs font-semibold whitespace-nowrap">View Directory</span>
-                    <svg class="w-4 h-4 text-white group-hover:text-blue-200 transition-all duration-200"
-                        style="animation: howtoArrowBounce 1.4s ease-in-out infinite;" fill="none"
+                    <svg class="w-4 h-4 text-white group-hover:text-blue-200 transition-all duration-200 lmi-peso-arrow-bounce" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
                     </svg>
                 </button>
             </div>
-            <style>
-                @keyframes howtoArrowBounce {
-
-                    0%,
-                    100% {
-                        transform: translateY(0);
-                    }
-
-                    50% {
-                        transform: translateY(4px);
-                    }
-                }
-            </style>
 
         </div>
         {{-- ===== END PESO INFO SECTION ===== --}}
@@ -460,14 +516,10 @@
 
         {{-- ─── Blade → JS Data Bridge ──────────────────────────────────────────── --}}
         {{-- $pesoJson cannot live in .js — injected here so Alpine reads it on init. --}}
-        <script>
-            window._pesoDirectoryData = {
-                pesoJson: @json($pesoJson),
-            };
-        </script>
+        <script type="application/json" id="peso-directory-data">@json($pesoJson)</script>
 
 
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200" x-data="pesoDirectory()">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200" x-data="pesoDirectory">
 
             {{-- Directory card top bar --}}
             <div class="flex flex-wrap items-center gap-3 px-4 sm:px-6 md:px-8 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-t-2xl">
@@ -513,9 +565,9 @@
                             x-transition:leave="transition ease-in duration-100"
                             x-transition:leave-start="opacity-100 translate-y-0"
                             x-transition:leave-end="opacity-0 -translate-y-1" x-cloak
-                            style="position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:9999; background:white; border:2px solid #e2e8f0; border-radius:0.75rem; box-shadow:0 8px 24px rgba(0,0,0,0.12); max-height:min(260px, 45vh); overflow-y:auto;">
+                            class="lmi-peso-province-panel">
                             @foreach ($pesoProvinceKeys as $prov)
-                                <button type="button" @click="selectProvince('{{ $prov }}'); open = false"
+                                <button type="button" @click="pickProvince('{{ $prov }}')"
                                     class="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-orange-50 hover:text-orange-600"
                                     :class="province === '{{ $prov }}' ? 'bg-orange-50 text-orange-600' :
                                         'text-slate-700'">
@@ -537,42 +589,34 @@
 
                         <button @click="selectType('ALL')" type="button"
                             class="rounded-xl p-4 flex flex-col items-center gap-2 border-2 transition-all duration-200 cursor-pointer text-center"
-                            :style="officeType === 'ALL' ?
-                                'background:#eef2ff; border-color:#6366f1; box-shadow:0 0 0 3px #eef2ff; transform:translateY(-2px);' :
-                                'background:white; border-color:#e2e8f0;'">
+                            :style="typeCardStyle('ALL')">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                :style="officeType === 'ALL' ? 'color:#6366f1' : 'color:#94a3b8'">
+                                :style="typeIconStyle('ALL')">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                             </svg>
                             <span class="text-xs font-bold"
-                                :style="officeType === 'ALL' ? 'color:#6366f1' : 'color:#64748b'">All
+                                :style="typeLabelStyle('ALL')">All
                                 Offices</span>
                             <span class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                                :style="officeType === 'ALL' ?
-                                    'background:white; color:#6366f1; border:1px solid #c7d2fe' :
-                                    'background:#f1f5f9; color:#94a3b8; border:1px solid #e2e8f0'"
+                                :style="typeCountStyle('ALL')"
                                 x-text="countFor(province, 'ALL') + ' offices'"></span>
                         </button>
 
                         <template x-for="t in officeTypes" :key="t">
                             <button @click="selectType(t)" type="button"
                                 class="rounded-xl p-4 flex flex-col items-center gap-2 border-2 transition-all duration-200 cursor-pointer text-center"
-                                :style="officeType === t ?
-                                    `background:${typeColor(t,'bg')}; border-color:${typeColor(t,'main')}; box-shadow:0 0 0 3px ${typeColor(t,'bg')}; transform:translateY(-2px);` :
-                                    'background:white; border-color:#e2e8f0;'">
+                                :style="typeCardStyle(t)">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                    :style="`color:${officeType === t ? typeColor(t,'main') : '#94a3b8'}`">
+                                    :style="typeIconStyle(t)">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                 </svg>
                                 <span class="text-xs font-bold"
-                                    :style="`color:${officeType === t ? typeColor(t,'main') : '#64748b'}`"
+                                    :style="typeLabelStyle(t)"
                                     x-text="t + ' Only'"></span>
                                 <span class="text-xs font-semibold px-2 py-0.5 rounded-full"
-                                    :style="officeType === t ?
-                                        `background:white; color:${typeColor(t,'main')}; border:1px solid ${typeColor(t,'border')}` :
-                                        'background:#f1f5f9; color:#94a3b8; border:1px solid #e2e8f0'"
+                                    :style="typeCountStyle(t)"
                                     x-text="countFor(province, t) + ' offices'"></span>
                             </button>
                         </template>
@@ -586,8 +630,7 @@
                     x-transition:enter-start="opacity-0 translate-y-4"
                     x-transition:enter-end="opacity-100 translate-y-0" x-cloak>
 
-                    <div class="rounded-xl px-4 sm:px-5 py-3 sm:py-4 mb-4 sm:mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-                        style="background:#f0fdf4; border:1.5px solid #bbf7d0;">
+                    <div class="rounded-xl px-4 sm:px-5 py-3 sm:py-4 mb-4 sm:mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 lmi-peso-results-head">
                         <div>
                             <p class="text-base sm:text-lg font-extrabold text-slate-800 uppercase" x-text="province">
                             </p>
@@ -604,14 +647,12 @@
                                 <template x-for="opt in ['ALL','PESO','JPO']" :key="opt">
                                     <button @click="selectType(opt)" type="button"
                                         class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                                        :style="officeType === opt ?
-                                            `background:${ opt==='JPO' ? '#2563eb' : opt==='PESO' ? '#16a34a' : '#1e293b' }; color:white` :
-                                            'color:#64748b'"
+                                        :style="quickTypeStyle(opt)"
                                         x-text="opt">
                                     </button>
                                 </template>
                             </div>
-                            <button @click="province=''; officeType=''; showType=false; showResults=false; search='';"
+                            <button @click="resetDirectory()"
                                 class="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -655,31 +696,29 @@
                         x-data="{ openId: null }">
                         <template x-for="entry in filteredEntries()" :key="entry.id">
                             <div class="rounded-xl border-2 overflow-hidden transition-all duration-200"
-                                :style="openId === entry.id ?
-                                    `border-color:${typeColor(entry.type,'border')}; background:${typeColor(entry.type,'bg')}; box-shadow:0 4px 16px rgba(0,0,0,0.08)` :
-                                    'border-color:#e2e8f0; background:white; box-shadow:0 1px 4px rgba(0,0,0,0.04)'">
+                                :style="entryCardStyle(entry, openId === entry.id)">
 
                                 <div class="flex items-start gap-3 px-4 py-3 cursor-pointer select-none"
                                     @click="openId = (openId === entry.id) ? null : entry.id">
                                     <div class="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-white font-bold text-sm mt-0.5"
-                                        :style="`background:${typeColor(entry.type,'main')}`"
+                                        :style="entryMainBgStyle(entry)"
                                         x-text="entry.name.charAt(0)"></div>
                                     <div class="flex-1 min-w-0">
                                         <p class="text-sm font-bold text-slate-800 line-clamp-2 uppercase leading-snug"
                                             :title="entry.name" x-text="entry.name"></p>
                                         {{-- FIX 2: Show position_title · persons_name instead of entry.manager --}}
                                         <p class="text-xs truncate mt-0.5 font-semibold"
-                                            :style="`color:${typeColor(entry.type,'main')}`"
+                                            :style="entryMainColorStyle(entry)"
                                             x-text="(entry.position_title ? entry.position_title + ' · ' : '') + (entry.persons_name || '—')">
                                         </p>
                                     </div>
                                     <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
                                         <span class="inline-flex items-center text-xs font-bold px-2.5 py-1 rounded-lg"
-                                            :style="`background:${typeColor(entry.type,'bg')}; color:${typeColor(entry.type,'main')}; border:1.5px solid ${typeColor(entry.type,'border')}`"
+                                            :style="entryTypeBadgeStyle(entry)"
                                             x-text="entry.type"></span>
                                         <svg class="w-4 h-4 transition-transform duration-200"
                                             :class="openId === entry.id ? 'rotate-180' : ''"
-                                            :style="`color:${typeColor(entry.type,'main')}`" fill="none"
+                                            :style="entryMainColorStyle(entry)" fill="none"
                                             stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                                 d="M19 9l-7 7-7-7" />
@@ -695,15 +734,10 @@
                                     x-transition:leave-start="opacity-100 translate-y-0"
                                     x-transition:leave-end="opacity-0 -translate-y-1"
                                     class="px-3 sm:px-4 pb-3 sm:pb-4 pt-2 sm:pt-3 flex flex-col gap-2 sm:gap-2.5"
-                                    :style="`border-top:1.5px solid ${typeColor(entry.type,'border')}`">
+                                    :style="entryDetailsStyle(entry)">
 
                                     {{-- FIX 3: label = actual position_title, value = persons_name --}}
-                                    <template
-                                        x-for="[label, icon, value, href] in [
-                                        [entry.position_title || (entry.type === 'JPO' ? 'JPO Manager' : 'PESO Manager'), 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z', entry.persons_name, null],
-                                        ['Email Address', 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z', entry.email, entry.email ? `mailto:${entry.email}` : null],
-                                        ['Address', 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z', entry.address, null],
-                                    ].filter(r => r[2])">
+                                    <template x-for="([label, icon, value, href]) in entryDetails(entry)">
                                         <div class="flex items-start gap-2.5">
                                             <svg class="w-4 h-4 flex-shrink-0 mt-0.5 text-slate-400" fill="none"
                                                 stroke="currentColor" viewBox="0 0 24 24">

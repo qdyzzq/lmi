@@ -6,13 +6,13 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logoIcon/dole_logo.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Reset Password - DOLE Labor Market Intelligence</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/css/app.css')
 </head>
 <body class="font-dole-sans">
     <div class="bg-gradient-to-br from-dole-blue via-dole-dark to-dole-red min-h-screen flex items-center justify-center p-5 relative overflow-hidden">
 
-        <div class="absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow" style="background: radial-gradient(circle, rgba(252, 209, 22, 0.1) 0%, transparent 70%);"></div>
-        <div class="absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse" style="background: radial-gradient(circle, rgba(206, 17, 38, 0.08) 0%, transparent 70%);"></div>
+        <div class="lmi-auth-glow-yellow absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow"></div>
+        <div class="lmi-auth-glow-red absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse"></div>
 
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-[480px] p-12 relative z-10 animate-fade-in-up">
 
@@ -80,7 +80,7 @@
             </div>
         </div>
 
-        <script>
+        <script nonce="{{ \App\Support\Csp::nonce() }}">
             document.getElementById('resetForm').addEventListener('submit', function () {
                 const btn = this.querySelector('button[type="submit"]');
                 btn.disabled = true;

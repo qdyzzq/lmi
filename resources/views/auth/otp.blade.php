@@ -11,27 +11,27 @@
 <body class="font-dole-sans">
     <div class="bg-gradient-to-br from-dole-blue via-dole-dark to-dole-red min-h-screen flex items-center justify-center p-5 relative overflow-hidden">
 
-        <!-- Animated background glows -->
-        <div class="absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow" style="background: radial-gradient(circle, rgba(252, 209, 22, 0.1) 0%, transparent 70%);"></div>
-        <div class="absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse" style="background: radial-gradient(circle, rgba(206, 17, 38, 0.08) 0%, transparent 70%);"></div>
+        {{-- Animated background glows --}}
+        <div class="lmi-auth-glow-yellow absolute w-[600px] h-[600px] rounded-full top-[-200px] right-[-200px] animate-pulse-glow"></div>
+        <div class="lmi-auth-glow-red absolute w-[400px] h-[400px] rounded-full bottom-[-150px] left-[-150px] animate-pulse-glow-reverse"></div>
 
-        <!-- OTP Container -->
+        {{-- OTP Container --}}
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-[480px] p-12 relative z-10 animate-fade-in-up">
 
-            <!-- Decorative corner accents -->
+            {{-- Decorative corner accents --}}
             <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-dole-blue to-dole-red opacity-[0.08] rounded-tr-3xl rounded-bl-full"></div>
-            <div class="absolute bottom-0 left-0 w-28 h-28 bg-gradient-to-tr from-dole-yellow to-dole-red opacity-5 rounded-bl-3xl" style="clip-path: polygon(0 50%, 50% 100%, 0 100%);"></div>
+            <div class="lmi-auth-corner absolute bottom-0 left-0 w-28 h-28 bg-gradient-to-tr from-dole-yellow to-dole-red opacity-5 rounded-bl-3xl"></div>
 
-            <!-- Decorative stars -->
+            {{-- Decorative stars --}}
             <div class="absolute top-5 right-8 flex gap-1.5 opacity-15">
                 <div class="w-3 h-3 bg-dole-yellow star-shape"></div>
                 <div class="w-3 h-3 bg-dole-yellow star-shape"></div>
                 <div class="w-3 h-3 bg-dole-yellow star-shape"></div>
             </div>
 
-            <!-- Logo & Header -->
+            {{-- Logo & Header --}}
             <div class="text-center mb-10 animate-slide-in-left">
-                <!-- Logo Container -->
+                {{-- Logo Container --}}
                 <div class="inline-flex flex-col items-center gap-2 mb-5 px-6 py-4 bg-gradient-to-r from-dole-blue/5 to-dole-red/5 rounded-2xl border-2 border-dole-blue/10">
                     <img src="{{ asset('images/dole_logo.png') }}" alt="DOLE Logo" class="w-16 h-16 object-contain drop-shadow-md">
                     <div class="text-center">
@@ -52,7 +52,7 @@
                 </p>
             </div>
 
-            <!-- Flash Messages -->
+            {{-- Flash Messages --}}
             @if (session('success'))
                 <div data-flash class="bg-gradient-to-r from-green-50 to-green-100 border-[1.5px] border-green-300 text-green-900 px-5 py-3.5 rounded-xl mb-6 text-sm font-medium animate-slide-in-left">
                     {{ session('success') }}
@@ -65,11 +65,11 @@
                 </div>
             @endif
 
-            <!-- OTP Form -->
-            <form method="POST" action="{{ route('otp.verify') }}" id="otpForm" class="space-y-6 animate-fade-in-up" style="animation-delay: 0.4s; animation-fill-mode: backwards;">
+            {{-- OTP Form --}}
+            <form method="POST" action="{{ route('otp.verify') }}" id="otpForm" class="lmi-auth-delay space-y-6 animate-fade-in-up">
                 @csrf
 
-                <!-- OTP Input -->
+                {{-- OTP Input --}}
                 <div>
                     <label for="otp" class="block text-sm font-semibold text-dole-dark mb-2">
                         Enter OTP
@@ -91,7 +91,7 @@
                     @enderror
                 </div>
 
-                <!-- Verify Button -->
+                {{-- Verify Button --}}
                 <button
                     type="submit"
                     class="w-full bg-gradient-to-r from-dole-blue to-dole-red text-white font-dole-display font-bold text-base px-4 py-4 rounded-xl hover:-translate-y-0.5 hover:shadow-2xl shadow-lg shadow-dole-blue/30 hover:shadow-dole-blue/40 transition-all duration-300 active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none relative overflow-hidden gradient-shimmer"
@@ -100,11 +100,11 @@
                 </button>
             </form>
 
-            <!-- Resend / Channel Options -->
+            {{-- Resend / Channel Options --}}
             <div class="mt-6 text-center space-y-3">
                 <p class="text-slate-500 text-sm">Didn't receive the OTP?</p>
 
-                <!-- Resend via SMS (default) -->
+                {{-- Resend via SMS (default) --}}
                 <form method="POST" action="{{ route('otp.resend') }}" id="resendSmsForm">
                     @csrf
                     <input type="hidden" name="via" value="sms">
@@ -116,14 +116,14 @@
                     </button>
                 </form>
 
-                <!-- Divider -->
+                {{-- Divider --}}
                 <div class="flex items-center gap-3 px-4">
                     <div class="flex-1 h-px bg-slate-200"></div>
                     <span class="text-slate-400 text-xs font-medium">or</span>
                     <div class="flex-1 h-px bg-slate-200"></div>
                 </div>
 
-                <!-- Send via Email (alternative) -->
+                {{-- Send via Email (alternative) --}}
                 <form method="POST" action="{{ route('otp.resend') }}" id="resendEmailForm">
                     @csrf
                     <input type="hidden" name="via" value="email">
@@ -137,7 +137,7 @@
                 
             </div>
 
-            <!-- Back to Login -->
+            {{-- Back to Login --}}
             <div class="mt-5 text-center">
                 <a href="{{ route('login') }}" class="text-slate-400 text-sm hover:text-dole-dark transition-colors duration-300">
                     ← Back to Login
@@ -146,7 +146,7 @@
 
         </div>
 
-        <script>
+        <script nonce="{{ \App\Support\Csp::nonce() }}">
             // Add loading state on verify submit
             document.getElementById('otpForm').addEventListener('submit', function () {
                 const btn = this.querySelector('button[type="submit"]');
@@ -191,6 +191,6 @@
             });
         </script>
 
-    </div><!-- end gradient wrapper -->
+    </div>{{-- end gradient wrapper --}}
 </body>
 </html>
